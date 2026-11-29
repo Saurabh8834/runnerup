@@ -782,7 +782,7 @@ function SidebarNav({
             }}
             className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs transition-all flex items-center justify-between cursor-pointer ${
               isCancer
-                ? "bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-bold shadow-xs"
+                ? "bg-purple-500/20 border border-purple-500/50 text-purple-300 font-bold shadow-xs"
                 : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-white/5"
             }`}
           >
@@ -790,11 +790,11 @@ function SidebarNav({
               <span className="text-sm">🎗️</span>
               <div className="min-w-0">
                 <p className="truncate font-bold leading-tight text-white">Cancer Challenge</p>
-                <p className="text-[0.62rem] text-emerald-400/90 font-mono">7–17 Nov · Live</p>
+                <p className="text-[0.62rem] text-purple-400/90 font-mono">7–17 Nov · Concluded</p>
               </div>
             </div>
-            <span className="text-[0.6rem] font-black uppercase tracking-wider bg-emerald-500/25 text-emerald-400 px-1.5 py-0.5 rounded shrink-0 border border-emerald-500/30">
-              OPEN
+            <span className="text-[0.6rem] font-black uppercase tracking-wider bg-zinc-800 text-zinc-300 px-1.5 py-0.5 rounded shrink-0 border border-zinc-700">
+              {cancerEvent?.status || "CLOSED"}
             </span>
           </button>
 

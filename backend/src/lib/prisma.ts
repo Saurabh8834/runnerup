@@ -19,8 +19,9 @@ if (process.platform === "win32" && dbUrl && dbUrl.includes("neon.tech")) {
     });
 
     if (ips.length > 0) {
+      const selectedIp = ips.find((ip) => ip === "52.76.212.156" || ip.startsWith("52.76")) || ips[0];
       const server = net.createServer((clientSocket) => {
-        const remoteSocket = net.connect(5432, ips[0], () => {
+        const remoteSocket = net.connect(5432, selectedIp, () => {
           clientSocket.pipe(remoteSocket);
           remoteSocket.pipe(clientSocket);
         });
@@ -42,7 +43,7 @@ if (process.platform === "win32" && dbUrl && dbUrl.includes("neon.tech")) {
       const addr = server.address();
       const localPort = typeof addr === "object" && addr ? addr.port : 5433;
       dbUrl = `postgresql://neondb_owner:npg_qVKsEQkSf3O8@127.0.0.1:${localPort}/neondb?sslmode=require&options=endpoint%3Dep-mute-resonance-b3vonmzt`;
-      logger.info(`[Prisma] DNS resilient proxy active on 127.0.0.1:${localPort} -> ${ips[0]}`);
+      logger.info(`[Prisma] DNS resilient proxy active on 127.0.0.1:${localPort} -> ${selectedIp}`);
     }
   } catch (err: any) {
     logger.warn(`[Prisma] Could not start local DNS resilient proxy: ${err?.message || err}`);

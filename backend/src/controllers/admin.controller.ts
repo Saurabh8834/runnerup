@@ -410,6 +410,7 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
     certificatesCount,
     medalsPendingCount,
     medalsDispatchedCount,
+    medalsDeliveredCount,
     filteredRegs,
     filteredPayments,
     recentRegs,
@@ -426,6 +427,7 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
           where: sinceDate ? { registeredAt: { gte: sinceDate } } : undefined,
           include: {
             payment: true,
+            medalDelivery: true,
           },
         },
       },
@@ -438,7 +440,6 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
     prisma.registration.count({
       where: {
         status: { in: ["CONFIRMED", "COMPLETED"] },
-        proofStatus: "APPROVED",
         OR: [{ medalDelivery: null }, { medalDelivery: { status: "PENDING" } }],
         ...realEventScope,
       },
@@ -446,7 +447,14 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
     prisma.registration.count({
       where: {
         status: { in: ["CONFIRMED", "COMPLETED"] },
-        medalDelivery: { status: { in: ["DISPATCHED", "DELIVERED"] } },
+        medalDelivery: { status: "DISPATCHED" },
+        ...realEventScope,
+      },
+    }),
+    prisma.registration.count({
+      where: {
+        status: { in: ["CONFIRMED", "COMPLETED"] },
+        medalDelivery: { status: "DELIVERED" },
         ...realEventScope,
       },
     }),
@@ -522,6 +530,13 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
     const eventConvRate = regs.length > 0 ? Math.round((paidRegs.length / regs.length) * 100) : 0;
     const sharePercent = totalRevenueInPaise > 0 ? Math.round((eventRevenuePaise / totalRevenueInPaise) * 100) : 0;
 
+    const medalsDelivered = paidRegs.filter((r) => r.medalDelivery?.status === "DELIVERED").length;
+    const medalsDispatched = paidRegs.filter((r) => r.medalDelivery?.status === "DISPATCHED").length;
+    const medalsPending = paidRegs.filter((r) => !r.medalDelivery || r.medalDelivery.status === "PENDING").length;
+    const totalMedals = paidRegs.length;
+    const deliveryRate = totalMedals > 0 ? Math.round(((medalsDelivered + medalsDispatched) / totalMedals) * 100) : 0;
+    const deliveredPercent = totalMedals > 0 ? Math.round((medalsDelivered / totalMedals) * 100) : 0;
+
     return {
       eventId: ev.id,
       slug: ev.slug,
@@ -535,6 +550,12 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
       revenueInr: Math.round(eventRevenuePaise / 100),
       conversionRate: eventConvRate,
       sharePercent,
+      medalsDelivered,
+      medalsDispatched,
+      medalsPending,
+      totalMedals,
+      deliveryRate,
+      deliveredPercent,
     };
   });
 
@@ -597,6 +618,8 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
         pendingProofs: pendingProofsCount,
         certificates: certificatesCount,
         medalsDispatched: medalsDispatchedCount,
+        medalsDelivered: medalsDeliveredCount,
+        medalsTotalDispatched: medalsDispatchedCount + medalsDeliveredCount,
         medalsPending: medalsPendingCount,
         users: totalUsersCount,
       },

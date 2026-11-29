@@ -44,7 +44,7 @@ export const DEFAULT_REAL_EVENTS: EventScopeItem[] = [
     id: "cmvy7nj4o0000dhwgu9iwpjvq",
     title: "National Cancer Awareness Day Virtual Challenge 2026",
     slug: "national-cancer-awareness-day-virtual-run-2026",
-    status: "OPEN",
+    status: "CLOSED",
     startsAt: "2026-11-07T00:00:00.000Z",
     endsAt: "2026-11-17T23:59:59.000Z",
     proofClosesAt: "2026-11-20T23:59:59.000Z",
