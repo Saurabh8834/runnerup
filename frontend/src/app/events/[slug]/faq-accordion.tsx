@@ -4,7 +4,9 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, MessageCircleQuestion } from "lucide-react";
 
-const faqs = [
+import type { PublicEvent } from "../../data/events";
+
+const defaultFaqs = [
   {
     q: "Is this a physical event I need to travel for?",
     a: "No. This is a virtual event — you run, walk or cycle anywhere you like (park, road, treadmill, your city) during the event window. No travel needed.",
@@ -35,8 +37,29 @@ const faqs = [
   },
 ];
 
-export function EventFaq() {
+export function EventFaq({ event }: { event?: PublicEvent }) {
   const [open, setOpen] = useState<number | null>(0);
+  const isFarmersDay = Boolean(
+    event?.slug?.includes("farmer") || event?.name?.toLowerCase().includes("farmer"),
+  );
+
+  const faqs = isFarmersDay
+    ? [
+        {
+          q: "When is the Farmers Day Virtual Challenge 2026?",
+          a: "The Farmers Day Virtual Challenge runs from 23–29 December 2026 (starting on National Farmers Day / Kisan Diwas). Complete your chosen distance on any day within this 7-day window.",
+        },
+        {
+          q: "Which distances and activities are included?",
+          a: "You can choose 1.5 km, 3 km, 5 km, 10 km, or 21 km, and complete it by Running, Walking, or Cycling — outdoors or on a treadmill anywhere in India.",
+        },
+        {
+          q: "What is included in the Farmers Day Finisher Kit?",
+          a: "Every finisher receives the dual-sided 3D Solid Metal Farmers Day Medal ('Respect the Hands That Feed Us' on front, 'We Run Today For A Better Tomorrow · Live Long Farmers' on back) with the green RunnerUp™ ribbon, custom Farmers Day Keychain, collectible Fridge Magnet, personalized Digital Bib, and QR-verified E-Certificate — delivered free across India. Top 3 podium finishers also win an exclusive Premium Hoodie!",
+        },
+        ...defaultFaqs.slice(2),
+      ]
+    : defaultFaqs;
 
   return (
     <div className="mx-auto max-w-3xl space-y-2.5">

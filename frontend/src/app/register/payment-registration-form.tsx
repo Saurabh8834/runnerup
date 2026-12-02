@@ -42,6 +42,7 @@ import {
   validateRegistrationForm,
 } from "../../lib/validation";
 import { trackFbEvent } from "../../lib/meta-pixel";
+import { IS_FARMERS_DAY_LIVE } from "../data/events";
 
 type CheckoutResponse = {
   razorpay_order_id: string;
@@ -90,6 +91,18 @@ const TSHIRT_SIZES = [
 ];
 
 const fallbackEvents: RegisterEventOption[] = [
+  ...(IS_FARMERS_DAY_LIVE
+    ? [
+        {
+          label: "Farmers Day Virtual Challenge 2026",
+          value: "farmers-day-virtual-challenge-2026",
+          amount: "₹499",
+          priceInPaise: 49900,
+          distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
+          activityTypes: ["running", "cycling", "walking"],
+        },
+      ]
+    : []),
   {
     label: "Kinetic Run Virtual Challenge 2026",
     value: "kinetic-run-virtual-challenge-2026",
@@ -431,7 +444,8 @@ function PaymentRegistrationFormInner() {
               row.registrationOpen !== false &&
               !row.slug.includes("air-force") &&
               !row.slug.includes("airforce") &&
-              !row.slug.includes("cancer")
+              !row.slug.includes("cancer") &&
+              (IS_FARMERS_DAY_LIVE || !row.slug.includes("farmer"))
           )
           .map((row) => {
             const rawActs = (row as { activityTypes?: string[] }).activityTypes;
@@ -455,19 +469,26 @@ function PaymentRegistrationFormInner() {
           });
 
         if (cancelled) return;
+        const kineticFallback = fallbackEvents.find((e) => e.value.includes("kinetic")) ?? fallbackEvents[0];
+        const farmersFallback = fallbackEvents.find((e) => e.value.includes("farmer"));
         const hasKineticEvent = open.some((e) => e.value.includes("kinetic"));
-        const combined = hasKineticEvent ? open : [fallbackEvents[0], ...open];
+        let combined = hasKineticEvent ? open : [kineticFallback, ...open];
+        if (IS_FARMERS_DAY_LIVE && farmersFallback && !combined.some((e) => e.value.includes("farmer"))) {
+          combined = [farmersFallback, ...combined];
+        }
         setEvents(combined);
         setSelectedEvent((prev) => {
           if (
             eventFromQuery &&
             !eventFromQuery.includes("air-force") &&
             !eventFromQuery.includes("airforce") &&
-            !eventFromQuery.includes("cancer")
+            !eventFromQuery.includes("cancer") &&
+            (IS_FARMERS_DAY_LIVE || !eventFromQuery.includes("farmer"))
           ) {
             const matched = combined.find(
               (e) =>
                 e.value === eventFromQuery ||
+                (eventFromQuery.includes("farmer") && e.value.includes("farmer")) ||
                 (eventFromQuery.includes("kinetic") && e.value.includes("kinetic")),
             );
             return matched ? matched.value : combined[0].value;
@@ -550,6 +571,12 @@ function PaymentRegistrationFormInner() {
     const slug = (selectedEvent || activeEvent?.value || "").toLowerCase();
     const label = (activeEvent?.label || "").toLowerCase();
     return slug.includes("kinetic") || label.includes("kinetic");
+  }, [selectedEvent, activeEvent]);
+
+  const isFarmersDay = useMemo(() => {
+    const slug = (selectedEvent || activeEvent?.value || "").toLowerCase();
+    const label = (activeEvent?.label || "").toLowerCase();
+    return slug.includes("farmer") || label.includes("farmer");
   }, [selectedEvent, activeEvent]);
 
   const distanceOptions = activeEvent?.distances ?? ["1.5 km", "3 km", "5 km", "10 km", "21 km"];
@@ -1590,20 +1617,22 @@ function PaymentRegistrationFormInner() {
                   <FieldError message={errors.distance} />
                 </div>
 
-                {/* Apparel Size Selector - Top 3 Finishers Podium Award (Premium Hoodie for Kinetic / Dri-Fit T-Shirt for Others) */}
+                {/* Apparel Size Selector - Top 3 Finishers Podium Award (Premium Hoodie for Kinetic & Farmers Day / Dri-Fit T-Shirt for Others) */}
                 <div className="border-t border-white/10 pt-3.5">
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-[11.5px] font-bold text-slate-300 flex items-center gap-1.5">
-                      <Shirt className="h-3.5 w-3.5 text-amber-400" /> {isKinetic ? "Premium Hoodie Size" : "Dri-Fit T-Shirt Size"}
+                      <Shirt className="h-3.5 w-3.5 text-amber-400" /> {isKinetic || isFarmersDay ? "Premium Hoodie Size" : "Dri-Fit T-Shirt Size"}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
                       🏆 Top 3 Finishers Award
                     </span>
                   </div>
                   <p className="text-[10.5px] text-slate-400 mb-2">
-                    {isKinetic
-                      ? "Allocated if you finish on the podium (Top 3) for Kinetic Run."
-                      : "Allocated if you finish on the podium for your category."}
+                    {isFarmersDay
+                      ? "Allocated if you finish on the podium (Top 3) for Farmers Day Challenge."
+                      : isKinetic
+                        ? "Allocated if you finish on the podium (Top 3) for Kinetic Run."
+                        : "Allocated if you finish on the podium for your category."}
                   </p>
                   <div className="grid grid-cols-5 gap-2">
                     {TSHIRT_SIZES.map((t) => (

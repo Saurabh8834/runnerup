@@ -45,27 +45,37 @@ export default function DigitalBibPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const eventTitleLower = (data?.eventTitle || "").toLowerCase();
+  const isFarmersDay =
+    bibNumber.toUpperCase().startsWith("FMR") ||
+    eventTitleLower.includes("farmer");
+
   const isKinetic =
-    bibNumber.toUpperCase().startsWith("KRUN") ||
-    bibNumber.toUpperCase().startsWith("KRVC") ||
-    eventTitleLower.includes("kinetic");
+    !isFarmersDay &&
+    (bibNumber.toUpperCase().startsWith("KRUN") ||
+      bibNumber.toUpperCase().startsWith("KRVC") ||
+      eventTitleLower.includes("kinetic"));
 
   const isCancer =
+    !isFarmersDay &&
     !isKinetic &&
     (bibNumber.toUpperCase().startsWith("NCAD") ||
       eventTitleLower.includes("cancer"));
 
-  const isIaf = !isKinetic && !isCancer;
+  const isIaf = !isFarmersDay && !isKinetic && !isCancer;
 
   const isAdminDemo =
     bibNumber.includes("1999") ||
     searchParams.get("admin") === "true";
 
-  // Kinetic Run: Strictly locked until event concludes on 15 Dec 2026.
+  // Kinetic Run & Farmers Day: Strictly locked until event concludes.
   // Cancer Run: Unlocked & Released
   // IAF: Concluded race -> Unlocked.
-  const isLocked = isKinetic && !isAdminDemo;
-  const unlockDateStr = isKinetic ? "15 December 2026" : "Official Release Announcement";
+  const isLocked = (isKinetic || isFarmersDay) && !isAdminDemo;
+  const unlockDateStr = isFarmersDay
+    ? "29 December 2026"
+    : isKinetic
+      ? "15 December 2026"
+      : "Official Release Announcement";
 
   useEffect(() => {
     if (!bibNumber) return;
@@ -91,9 +101,10 @@ export default function DigitalBibPage() {
 
         const evSlug = (payload.event?.slug || "").toLowerCase();
         const evTitle = (payload.event?.title || "").toLowerCase();
-        const isPayloadKinetic = evSlug.includes("kinetic") || evTitle.includes("kinetic");
-        const isPayloadCancer = !isPayloadKinetic && (evSlug.includes("cancer") || evTitle.includes("cancer"));
-        const isPayloadIaf = !isPayloadKinetic && !isPayloadCancer;
+        const isPayloadFarmers = evSlug.includes("farmer") || evTitle.includes("farmer");
+        const isPayloadKinetic = !isPayloadFarmers && (evSlug.includes("kinetic") || evTitle.includes("kinetic"));
+        const isPayloadCancer = !isPayloadFarmers && !isPayloadKinetic && (evSlug.includes("cancer") || evTitle.includes("cancer"));
+        const isPayloadIaf = !isPayloadFarmers && !isPayloadKinetic && !isPayloadCancer;
 
         // CRITICAL: Only check legacy IAF static map if the event is actually IAF! Prevent cross-event data leakage.
         const officialRunner = isPayloadIaf ? (getVerifiedRunnerByBib(bibNumber) || getVerifiedRunnerByBib(cleanBib)) : null;
@@ -136,17 +147,21 @@ export default function DigitalBibPage() {
             distance: distStr,
             eventTitle:
               payload.event?.title ||
-              (bibNumber.toUpperCase().startsWith("NCAD")
-                ? "National Cancer Awareness Day Virtual Challenge 2026"
-                : bibNumber.toUpperCase().startsWith("KRUN") || bibNumber.toUpperCase().startsWith("KRVC")
-                  ? "Kinetic Run Virtual Challenge 2026"
-                  : "Indian Air Force Day Virtual Challenge 2026"),
+              (bibNumber.toUpperCase().startsWith("FMR")
+                ? "Farmers Day Virtual Challenge 2026"
+                : bibNumber.toUpperCase().startsWith("NCAD")
+                  ? "National Cancer Awareness Day Virtual Challenge 2026"
+                  : bibNumber.toUpperCase().startsWith("KRUN") || bibNumber.toUpperCase().startsWith("KRVC")
+                    ? "Kinetic Run Virtual Challenge 2026"
+                    : "Indian Air Force Day Virtual Challenge 2026"),
             rankNumber: positionStr,
-            certificateNumber: (isPayloadCancer || bibNumber.toUpperCase().startsWith("NCAD"))
-              ? `CERT-NCAD-${(payload.runner?.bibNumber || bibNumber).replace(/^NCAD-?/i, "").replace(/^KRUN-?/i, "").replace(/^IAF26-?/i, "").replace(/[^A-Za-z0-9]/g, "")}`
-              : (isPayloadKinetic || bibNumber.toUpperCase().startsWith("KRUN") || bibNumber.toUpperCase().startsWith("KRVC"))
-                ? `CERT-KRUN-${(payload.runner?.bibNumber || bibNumber).replace(/^KRUN-?/i, "").replace(/[^A-Za-z0-9]/g, "")}`
-                : `CERT-IAF26-${(payload.runner?.bibNumber || bibNumber).replace(/^IAF26-?/i, "").replace(/[^A-Za-z0-9]/g, "")}`,
+            certificateNumber: (isPayloadFarmers || bibNumber.toUpperCase().startsWith("FMR"))
+              ? `CERT-FMR-${(payload.runner?.bibNumber || bibNumber).replace(/^FMR-?/i, "").replace(/[^A-Za-z0-9]/g, "")}`
+              : (isPayloadCancer || bibNumber.toUpperCase().startsWith("NCAD"))
+                ? `CERT-NCAD-${(payload.runner?.bibNumber || bibNumber).replace(/^NCAD-?/i, "").replace(/^KRUN-?/i, "").replace(/^IAF26-?/i, "").replace(/[^A-Za-z0-9]/g, "")}`
+                : (isPayloadKinetic || bibNumber.toUpperCase().startsWith("KRUN") || bibNumber.toUpperCase().startsWith("KRVC"))
+                  ? `CERT-KRUN-${(payload.runner?.bibNumber || bibNumber).replace(/^KRUN-?/i, "").replace(/[^A-Za-z0-9]/g, "")}`
+                  : `CERT-IAF26-${(payload.runner?.bibNumber || bibNumber).replace(/^IAF26-?/i, "").replace(/[^A-Za-z0-9]/g, "")}`,
             isPaid: true,
           });
         }

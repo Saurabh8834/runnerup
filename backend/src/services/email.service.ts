@@ -35,7 +35,7 @@ export function resolveEventMeta(event?: {
   startsAt?: Date | string | null;
   endsAt?: Date | string | null;
 } | null): {
-  eventKind: "kinetic" | "cancer" | "iaf" | "generic";
+  eventKind: "kinetic" | "farmers" | "cancer" | "iaf" | "generic";
   eventDates: string;
   eventUrl: string;
 } {
@@ -43,8 +43,10 @@ export function resolveEventMeta(event?: {
   const title = (event?.title || "").toLowerCase();
   const text = `${slug} ${title}`;
 
-  let eventKind: "kinetic" | "cancer" | "iaf" | "generic" = "generic";
-  if (text.includes("kinetic")) {
+  let eventKind: "kinetic" | "farmers" | "cancer" | "iaf" | "generic" = "generic";
+  if (text.includes("farmer") || text.includes("kisan")) {
+    eventKind = "farmers";
+  } else if (text.includes("kinetic")) {
     eventKind = "kinetic";
   } else if (text.includes("cancer") || text.includes("ncad")) {
     eventKind = "cancer";
@@ -54,7 +56,9 @@ export function resolveEventMeta(event?: {
 
   // Format dates dynamically from database or lock to canonical event dates
   let eventDates = "";
-  if (eventKind === "kinetic") {
+  if (eventKind === "farmers") {
+    eventDates = "23–29 December 2026";
+  } else if (eventKind === "kinetic") {
     eventDates = "10–15 December 2026";
   } else if (eventKind === "cancer") {
     eventDates = "7–17 November 2026";
@@ -93,16 +97,21 @@ export function detectEventKind(payload: {
   eventTitle?: string;
   bibNumber?: string;
   eventUrl?: string;
-}): "kinetic" | "cancer" | "iaf" | "generic" {
+}): "kinetic" | "farmers" | "cancer" | "iaf" | "generic" {
   const text = `${payload.eventSlug || ""} ${payload.eventTitle || ""} ${payload.eventUrl || ""}`.toLowerCase();
   const bib = (payload.bibNumber || "").trim().toUpperCase();
 
-  // 1. Kinetic Run priority checks
+  // 1. Farmers Day priority checks (must come BEFORE numeric bib fallback!)
+  if (text.includes("farmer") || text.includes("kisan") || bib.startsWith("FMR") || bib.startsWith("KISAN")) {
+    return "farmers";
+  }
+
+  // 2. Kinetic Run priority checks
   if (text.includes("kinetic") || bib.startsWith("KRVC") || bib.startsWith("KRUN")) {
     return "kinetic";
   }
 
-  // 2. Authoritative Cancer / IAF Text Checks
+  // 3. Authoritative Cancer / IAF Text Checks
   if (text.includes("cancer") || text.includes("ncad")) {
     return "cancer";
   }
@@ -110,7 +119,7 @@ export function detectEventKind(payload: {
     return "iaf";
   }
 
-  // 3. Bib Prefix Checks
+  // 4. Bib Prefix Checks
   if (bib.startsWith("NCAD")) {
     return "cancer";
   }
@@ -118,9 +127,9 @@ export function detectEventKind(payload: {
     return "iaf";
   }
 
-  // 4. Fallback numeric ranges (Kinetic challenge allocated bibs from 2125 onwards)
+  // 5. Fallback numeric ranges ONLY when event text is absent (never override another event)
   const numericBib = parseInt(bib, 10);
-  if (!isNaN(numericBib) && numericBib >= 2100 && numericBib < 5000 && !text.includes("cancer")) {
+  if (!text.trim() && !isNaN(numericBib) && numericBib >= 2100 && numericBib < 5000) {
     return "kinetic";
   }
 
@@ -133,31 +142,36 @@ function formatRupees(amountInPaise: number) {
 
 export function buildConfirmationHtml(payload: RegistrationEmailPayload) {
   const eventKind = detectEventKind(payload);
+  const isFarmersDay = eventKind === "farmers";
   const isKinetic = eventKind === "kinetic";
   const isCancerEvent = eventKind === "cancer";
   const isExplicitIaf = eventKind === "iaf";
 
-  const DARK_GREEN = isKinetic ? "#090d12" : isCancerEvent ? "#1e293b" : "#1a3a2e";
-  const GOLD = isKinetic ? "#ea580c" : isCancerEvent ? "#f59e0b" : "#c9a227";
+  const DARK_GREEN = isFarmersDay ? "#0b2419" : isKinetic ? "#090d12" : isCancerEvent ? "#1e293b" : "#1a3a2e";
+  const GOLD = isFarmersDay ? "#d97706" : isKinetic ? "#ea580c" : isCancerEvent ? "#f59e0b" : "#c9a227";
   const CREAM = "#fcfaf5";
   const MUTED = "#7a6e5a";
-  const BORDER_COLOR = isKinetic ? "#fed7aa" : "#e2d9c2";
+  const BORDER_COLOR = isFarmersDay ? "#d1fae5" : isKinetic ? "#fed7aa" : "#e2d9c2";
 
   const firstName = payload.runnerName.trim().split(" ")[0] || payload.runnerName;
-  const eventTitle = isKinetic
-    ? (payload.eventTitle || "Kinetic Run Virtual Challenge 2026")
-    : isCancerEvent
-      ? (payload.eventTitle || "National Cancer Awareness Day Virtual Challenge 2026")
-      : isExplicitIaf
-        ? (payload.eventTitle || "Indian Air Force Day Virtual Challenge 2026")
-        : (payload.eventTitle || "Runner Up Virtual Challenge");
-  const eventDates = isKinetic
-    ? (payload.eventDates || "10–15 December 2026")
-    : isCancerEvent
-      ? (payload.eventDates || "7–17 November 2026")
-      : isExplicitIaf
-        ? (payload.eventDates || "25–30 October 2026")
-        : (payload.eventDates || "Check Athlete Dashboard");
+  const eventTitle = isFarmersDay
+    ? (payload.eventTitle || "Farmers Day Virtual Challenge 2026")
+    : isKinetic
+      ? (payload.eventTitle || "Kinetic Run Virtual Challenge 2026")
+      : isCancerEvent
+        ? (payload.eventTitle || "National Cancer Awareness Day Virtual Challenge 2026")
+        : isExplicitIaf
+          ? (payload.eventTitle || "Indian Air Force Day Virtual Challenge 2026")
+          : (payload.eventTitle || "Runner Up Virtual Challenge");
+  const eventDates = isFarmersDay
+    ? "23–29 December 2026"
+    : isKinetic
+      ? (payload.eventDates || "10–15 December 2026")
+      : isCancerEvent
+        ? (payload.eventDates || "7–17 November 2026")
+        : isExplicitIaf
+          ? (payload.eventDates || "25–30 October 2026")
+          : (payload.eventDates || "Check Athlete Dashboard");
   const activity = payload.activityType || "Running / Walking / Cycling";
   const orderId = payload.orderId || payload.bibNumber;
   const eventUrl = payload.eventUrl
@@ -166,22 +180,33 @@ export function buildConfirmationHtml(payload: RegistrationEmailPayload) {
       ? `https://www.runnerup.in/events/${payload.eventSlug}`
       : "https://www.runnerup.in/dashboard";
 
-  const headerBadge = isKinetic
-    ? "⚡ RUNNER UP · KINETIC RUN VIRTUAL CHALLENGE"
-    : isCancerEvent
-      ? "🎗️ RUNNER UP · CANCER AWARENESS CHALLENGE"
-      : isExplicitIaf
-        ? "🇮🇳 RUNNER UP · INDIAN AIR FORCE DAY CHALLENGE"
-        : "🏃 RUNNER UP · VIRTUAL CHALLENGE";
-  const headerTitle = isKinetic
-    ? `⚡ ${eventTitle}`
-    : isCancerEvent
-      ? `🎗️ ${eventTitle}`
-      : isExplicitIaf
-        ? `🇮🇳 ${eventTitle} ✈️`
-        : `🏃 ${eventTitle}`;
+  const headerBadge = isFarmersDay
+    ? "🌾 RUNNER UP · FARMERS DAY VIRTUAL CHALLENGE"
+    : isKinetic
+      ? "⚡ RUNNER UP · KINETIC RUN VIRTUAL CHALLENGE"
+      : isCancerEvent
+        ? "🎗️ RUNNER UP · CANCER AWARENESS CHALLENGE"
+        : isExplicitIaf
+          ? "🇮🇳 RUNNER UP · INDIAN AIR FORCE DAY CHALLENGE"
+          : "🏃 RUNNER UP · VIRTUAL CHALLENGE";
+  const headerTitle = isFarmersDay
+    ? `🌾 ${eventTitle}`
+    : isKinetic
+      ? `⚡ ${eventTitle}`
+      : isCancerEvent
+        ? `🎗️ ${eventTitle}`
+        : isExplicitIaf
+          ? `🇮🇳 ${eventTitle} ✈️`
+          : `🏃 ${eventTitle}`;
 
-  const congratulationsPara = isKinetic
+  const congratulationsPara = isFarmersDay
+    ? `<p style="margin:0 0 8px;font-size:15px;color:#065f46;font-weight:700;line-height:1.5;">
+         Congratulations! 🎉 Your payment has been received successfully, and your registration for the <strong>${eventTitle}</strong> is confirmed! 🏅🌾
+       </p>
+       <p style="margin:0;font-size:13.5px;color:#14532d;line-height:1.6;">
+         Honor India's farmers with every step! Run, walk, or cycle between <strong>23–29 December 2026</strong> to celebrate the hands that feed us and claim your exclusive 3D Sculpted Farmers Day Finisher Medal.
+       </p>`
+    : isKinetic
     ? `<p style="margin:0 0 8px;font-size:15px;color:#c2410c;font-weight:700;line-height:1.5;">
          Congratulations! 🎉 Your payment has been received successfully, and your registration for the <strong>${eventTitle}</strong> is confirmed! 🏅⚡
        </p>
@@ -209,15 +234,24 @@ export function buildConfirmationHtml(payload: RegistrationEmailPayload) {
              We're thrilled to welcome you to the challenge! Lace up, track your distance, and challenge your personal best with the RunnerUp community.
            </p>`;
 
-  const rewardPara = isKinetic
-    ? "Once the event concludes (15 Dec) and your activity proof is verified, your exclusive 3D sculpted Kinetic Finisher Medal with premium strap will be delivered directly to your doorstep with free pan-India courier."
-    : isCancerEvent
-      ? "Once the event concludes (17 Nov) and your activity proof is verified, your authentic 3D Die-Cast Metal Medal with commemorative lanyard will be delivered directly to your doorstep with free pan-India courier."
-      : isExplicitIaf
-        ? "Once the event concludes and your activity proof is verified, your commemorative IAF Finisher Kit will be delivered directly to your doorstep."
-        : "Once the event concludes and your activity proof is verified, your applicable finisher kit and e-certificate will be delivered directly to your doorstep as per the event guidelines.";
+  const rewardPara = isFarmersDay
+    ? "Once the event concludes (29 Dec) and your activity proof is verified, your exclusive dual-sided 3D Sculpted Farmers Day Finisher Medal ('Respect the Hands That Feed Us' & 'Live Long Farmers') with green satin ribbon, Custom Keepsake Keychain, Collectible Fridge Magnet, and official QR e-certificate will be delivered directly to your doorstep with free pan-India courier. Top 3 podium finishers also win an exclusive Premium RunnerUp Hoodie!"
+    : isKinetic
+      ? "Once the event concludes (15 Dec) and your activity proof is verified, your exclusive 3D sculpted Kinetic Finisher Medal with premium strap will be delivered directly to your doorstep with free pan-India courier."
+      : isCancerEvent
+        ? "Once the event concludes (17 Nov) and your activity proof is verified, your authentic 3D Die-Cast Metal Medal with commemorative lanyard will be delivered directly to your doorstep with free pan-India courier."
+        : isExplicitIaf
+          ? "Once the event concludes and your activity proof is verified, your commemorative IAF Finisher Kit will be delivered directly to your doorstep."
+          : "Once the event concludes and your activity proof is verified, your applicable finisher kit and e-certificate will be delivered directly to your doorstep as per the event guidelines.";
 
-  const signoffText = isKinetic
+  const signoffText = isFarmersDay
+    ? `<p style="margin:0 0 10px;font-size:13.5px;color:#475569;line-height:1.6;">
+         Thank you for choosing <strong>RunnerUp.in</strong>. Every step honors the hands that feed our nation! 🌾
+       </p>
+       <p style="margin:0 0 14px;font-size:14px;font-weight:800;color:${DARK_GREEN};letter-spacing:0.05em;">
+         Respect the Hands That Feed Us · We Run Today For A Better Tomorrow. Live Long Farmers!
+       </p>`
+    : isKinetic
     ? `<p style="margin:0 0 10px;font-size:13.5px;color:#475569;line-height:1.6;">
          Thank you for choosing <strong>RunnerUp.in</strong>. Turn your potential into pure momentum and challenge your limits! ⚡
        </p>
@@ -379,7 +413,7 @@ export function buildConfirmationHtml(payload: RegistrationEmailPayload) {
                   <a href="https://www.runnerup.in" style="color:${GOLD};text-decoration:none;">www.runnerup.in</a>
                 </p>
                 <p style="margin:10px 0 0;font-size:12px;color:#64748b;">
-                  Need assistance? Write to us directly at <a href="mailto:runnerupofficials@gmail.com" style="color:#ea580c;font-weight:700;text-decoration:none;">runnerupofficials@gmail.com</a> or WhatsApp: <strong>+91 94796 64858</strong>
+                  Need assistance? Write to us directly at <a href="mailto:runnerupofficials@gmail.com" style="color:#ea580c;font-weight:700;text-decoration:none;">runnerupofficials@gmail.com</a> or WhatsApp: <a href="https://wa.me/918287831071" style="color:#ea580c;font-weight:700;text-decoration:none;">+91 82878 31071</a>
                 </p>
               </div>
 
@@ -429,7 +463,9 @@ export async function sendRegistrationConfirmationEmail(
     const eventKind = detectEventKind(payload);
 
     let subject = `Registration Confirmed: ${payload.eventTitle || "Runner Up Challenge"} — Bib ${payload.bibNumber}`;
-    if (eventKind === "kinetic") {
+    if (eventKind === "farmers") {
+      subject = `Registration Confirmed: Farmers Day Virtual Challenge 2026 — Bib ${payload.bibNumber} 🌾`;
+    } else if (eventKind === "kinetic") {
       subject = `Registration Confirmed: Kinetic Run Virtual Challenge 2026 — Bib ${payload.bibNumber} ⚡`;
     } else if (eventKind === "cancer") {
       subject = `Registration Confirmed: National Cancer Awareness Day Challenge — Bib ${payload.bibNumber}`;
@@ -653,7 +689,7 @@ export function buildCancerCorrectionEmailHtml(payload: CancerCorrectionEmailPay
                   <a href="https://www.runnerup.in" style="color:#d97706;text-decoration:none;">www.runnerup.in</a>
                 </p>
                 <p style="margin:10px 0 0;font-size:12px;color:#64748b;">
-                  Need assistance? Write to us directly at <a href="mailto:runnerupofficials@gmail.com" style="color:#ea580c;font-weight:700;text-decoration:none;">runnerupofficials@gmail.com</a> or WhatsApp: <strong>+91 94796 64858</strong>
+                  Need assistance? Write to us directly at <a href="mailto:runnerupofficials@gmail.com" style="color:#ea580c;font-weight:700;text-decoration:none;">runnerupofficials@gmail.com</a> or WhatsApp: <a href="https://wa.me/918287831071" style="color:#ea580c;font-weight:700;text-decoration:none;">+91 82878 31071</a>
                 </p>
               </div>
 

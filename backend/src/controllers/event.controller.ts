@@ -78,12 +78,15 @@ export async function listEvents(request: Request, response: Response) {
     return response.json(groupResult);
   }
 
-  // For open/upcoming lists, prioritize active OPEN events, specifically Kinetic Run
+  // For open/upcoming lists, prioritize active OPEN events (Farmers Day first, then Kinetic Run)
   if (scope === "upcoming" || scope === "open" || scope === "live") {
     dedupedEnriched.sort((a, b) => {
       const aOpen = a.status === "OPEN" ? 1 : 0;
       const bOpen = b.status === "OPEN" ? 1 : 0;
       if (aOpen !== bOpen) return bOpen - aOpen;
+      const aFarmer = a.slug.includes("farmer") ? 1 : 0;
+      const bFarmer = b.slug.includes("farmer") ? 1 : 0;
+      if (aFarmer !== bFarmer) return bFarmer - aFarmer;
       const aKinetic = a.slug.includes("kinetic") ? 1 : 0;
       const bKinetic = b.slug.includes("kinetic") ? 1 : 0;
       if (aKinetic !== bKinetic) return bKinetic - aKinetic;

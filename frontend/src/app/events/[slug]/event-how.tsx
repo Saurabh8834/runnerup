@@ -3,16 +3,24 @@ import type { PublicEvent } from "../../data/events";
 import { Reveal, SectionHeader } from "./reveal";
 
 export function EventHow({ event }: { event: PublicEvent }) {
+  const isFarmersDay =
+    event.slug.includes("farmer") ||
+    event.name.toLowerCase().includes("farmer");
+
   const steps = [
     {
       icon: ShieldCheck,
       title: "Register & pay",
-      desc: "Choose your distance and finish payment via UPI in under two minutes.",
+      desc: isFarmersDay
+        ? "Select 1.5 km to 21 km (Run, Walk, or Cycle) and complete UPI payment in under two minutes."
+        : "Choose your distance and finish payment via UPI in under two minutes.",
     },
     {
       icon: Route,
       title: `Run anytime · ${event.date}`,
-      desc: "Finish your distance anywhere, at any hour — park, road or treadmill.",
+      desc: isFarmersDay
+        ? "Dedicate your run, walk, or ride to India's farmers anywhere — park, road, village trail, or treadmill."
+        : "Finish your distance anywhere, at any hour — park, road or treadmill.",
     },
     {
       icon: FileBadge,
@@ -22,7 +30,9 @@ export function EventHow({ event }: { event: PublicEvent }) {
     {
       icon: Truck,
       title: "Receive rewards",
-      desc: "Your medal, certificate and kit ship free to your doorstep.",
+      desc: isFarmersDay
+        ? "Your Farmers Day medal, custom keychain, fridge magnet, QR certificate & bib ship free across India."
+        : "Your medal, certificate and kit ship free to your doorstep.",
     },
   ];
 

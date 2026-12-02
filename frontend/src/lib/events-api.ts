@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { getApiUrl } from "./api";
 import type { PublicEvent } from "../app/data/events";
-import { allPublicEvents, getEventBySlug } from "../app/data/events";
+import { allPublicEvents, farmersDayEvent, getEventBySlug, IS_FARMERS_DAY_LIVE } from "../app/data/events";
 
 export type ApiEvent = {
   id: string;
@@ -76,6 +76,10 @@ export function mapApiEventToPublic(
   forcePhase?: "upcoming" | "past",
 ): PublicEvent {
   const title = event.title || (event as any).name || "";
+  const isFarmersDay =
+    event.slug.includes("farmer") ||
+    title.toLowerCase().includes("farmer");
+
   const isKineticRun =
     event.slug.includes("kinetic") ||
     title.toLowerCase().includes("kinetic");
@@ -99,6 +103,7 @@ export function mapApiEventToPublic(
 
   const staticMatch =
     allPublicEvents.find((item) => item.slug === event.slug) ||
+    (isFarmersDay ? farmersDayEvent : undefined) ||
     (isKineticRun ? allPublicEvents.find((item) => item.slug.includes("kinetic")) : undefined) ||
     (isAirForce ? allPublicEvents.find((item) => item.slug.includes("air-force")) : undefined) ||
     (isCancerAwareness ? allPublicEvents.find((item) => item.slug.includes("cancer")) : undefined);
@@ -129,16 +134,21 @@ export function mapApiEventToPublic(
     bannerImageUrl:
       event.bannerImageUrl ??
       staticMatch?.bannerImageUrl ??
+      (isFarmersDay ? "/images/farmers-day-medal-front.webp" : undefined) ??
       (isKineticRun ? "/images/kinetic-run-medal-front.webp" : undefined) ??
       (isCancerAwareness ? "/images/cancer-awareness-medal-front-4k.png" : undefined) ??
       (isAirForce ? "/images/event-medal.webp" : undefined),
     medalImageUrl:
       (event as { medalImageUrl?: string }).medalImageUrl ??
       staticMatch?.medalImageUrl ??
+      (isFarmersDay ? "/images/farmers-day-medal-front.webp" : undefined) ??
       (isKineticRun ? "/images/kinetic-run-medal-front.webp" : undefined) ??
       (isCancerAwareness ? "/images/cancer-awareness-medal-front-4k.png" : undefined) ??
       (isAirForce ? "/images/event-medal.webp" : undefined),
     reward:
+      (isFarmersDay
+        ? "Die-Cast Solid Metal Farmers Day Finisher Medal + Custom Keychain + Fridge Magnet + Premium Podium Hoodie + Digital Bib + E-Certificate"
+        : undefined) ??
       (isKineticRun
         ? "Die-Cast Solid Metal Finisher Medal + Digital Bib + Certificate"
         : undefined) ??
@@ -156,7 +166,9 @@ export function mapApiEventToPublic(
       event.activityTypes?.length ? event.activityTypes : staticMatch?.activityTypes ?? ["running", "cycling", "walking"],
     benefits: event.benefits ?? staticMatch?.benefits ?? [],
     status:
-      isKineticRun
+      isFarmersDay
+        ? "upcoming"
+        : isKineticRun
         ? "upcoming"
         : isCancerAwareness
         ? "closed"
@@ -256,8 +268,30 @@ export const fetchOpenEvents = cache(async function fetchOpenEvents(options?: {
             bannerImageUrl: "/images/kinetic-run-medal-front.webp",
           } as ApiEvent);
         }
-        const openRows = rows.filter((r) => !r.slug.includes("cancer") && !r.slug.includes("air-force"));
+        const openRows = rows.filter((r) => !r.slug.includes("cancer") && !r.slug.includes("air-force") && (IS_FARMERS_DAY_LIVE || !r.slug.includes("farmer")));
+        if (IS_FARMERS_DAY_LIVE && !openRows.some((r) => r.slug.includes("farmer"))) {
+          openRows.unshift({
+            id: farmersDayEvent.slug,
+            title: farmersDayEvent.name,
+            slug: farmersDayEvent.slug,
+            description: farmersDayEvent.description,
+            status: "OPEN",
+            startsAt: farmersDayEvent.startsAt!,
+            endsAt: farmersDayEvent.endsAt!,
+            distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
+            priceInPaise: 49900,
+            paymentRequired: true,
+            medalIncluded: true,
+            featured: true,
+            phase: "upcoming",
+            registrationOpen: true,
+            bannerImageUrl: farmersDayEvent.bannerImageUrl,
+          } as ApiEvent);
+        }
         openRows.sort((a, b) => {
+          const aFarmer = a.slug.includes("farmer") ? 1 : 0;
+          const bFarmer = b.slug.includes("farmer") ? 1 : 0;
+          if (aFarmer !== bFarmer) return bFarmer - aFarmer;
           const aKinetic = a.slug.includes("kinetic") ? 1 : 0;
           const bKinetic = b.slug.includes("kinetic") ? 1 : 0;
           if (aKinetic !== bKinetic) return bKinetic - aKinetic;

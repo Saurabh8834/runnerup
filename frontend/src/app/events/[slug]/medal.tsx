@@ -42,6 +42,10 @@ export function Medal3DViewer({
   const [hasInteracted, setHasInteracted] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
+  const isFarmersDay =
+    slug.includes("farmer") ||
+    eventName.toLowerCase().includes("farmer");
+
   const isKineticRun =
     slug.includes("kinetic") ||
     eventName.toLowerCase().includes("kinetic");
@@ -60,7 +64,7 @@ export function Medal3DViewer({
   const isPastEvent =
     isPast !== undefined
       ? isPast
-      : (allPublicEvents.find((e) => e.slug === slug)?.status === "past" || (!isAirForce && !isCancerAwareness && !isKineticRun));
+      : (allPublicEvents.find((e) => e.slug === slug)?.status === "past" || (!isAirForce && !isCancerAwareness && !isKineticRun && !isFarmersDay));
 
   useEffect(() => {
     setFrontImg(images.front);
@@ -68,7 +72,9 @@ export function Medal3DViewer({
   }, [images.front, images.back]);
 
   const handleFrontError = useCallback(() => {
-    if (isKineticRun) {
+    if (isFarmersDay) {
+      setFrontImg("/images/farmers-day-medal-front.png");
+    } else if (isKineticRun) {
       setFrontImg("/images/kinetic-run-medal-front.png");
     } else if (isCancerAwareness) {
       setFrontImg("/images/cancer-awareness-medal-front.png");
@@ -77,10 +83,12 @@ export function Medal3DViewer({
     } else if (frontImg && frontImg.endsWith(".webp")) {
       setFrontImg(frontImg.replace(".webp", ".png"));
     }
-  }, [isKineticRun, isCancerAwareness, isAirForce, frontImg]);
+  }, [isFarmersDay, isKineticRun, isCancerAwareness, isAirForce, frontImg]);
 
   const handleBackError = useCallback(() => {
-    if (isKineticRun) {
+    if (isFarmersDay) {
+      setBackImg("/images/farmers-day-medal-back.png");
+    } else if (isKineticRun) {
       setBackImg("/images/kinetic-run-medal-back.png");
     } else if (isCancerAwareness) {
       setBackImg("/images/cancer-awareness-medal-back.png");
@@ -89,7 +97,7 @@ export function Medal3DViewer({
     } else if (backImg && backImg.endsWith(".webp")) {
       setBackImg(backImg.replace(".webp", ".png"));
     }
-  }, [isKineticRun, isCancerAwareness, isAirForce, backImg]);
+  }, [isFarmersDay, isKineticRun, isCancerAwareness, isAirForce, backImg]);
 
   // Preload images once per session to prevent repeated decodes
   useEffect(() => {
@@ -216,11 +224,25 @@ export function Medal3DViewer({
     { label: "GPS Verified Athlete Badge", icon: Award },
   ];
 
-  const activeFeatures = isKineticRun
-    ? (isBack ? kineticBackFeatures : kineticFrontFeatures)
-    : isCancerAwareness
-      ? (isBack ? cancerBackFeatures : cancerFrontFeatures)
-      : (isBack ? backFeatures : frontFeatures);
+  const farmersFrontFeatures = [
+    { label: "3D Tractor & Golden Wheat Relief", icon: Sparkles },
+    { label: '"Respect the Hands That Feed Us"', icon: Award },
+    { label: "Green RunnerUp™ Satin Ribbon", icon: ShieldCheck },
+  ];
+
+  const farmersBackFeatures = [
+    { label: "All-India Farmers & Crops Crest", icon: ShieldCheck },
+    { label: '"We Run Today For A Better Tomorrow"', icon: Flame },
+    { label: '"Live Long Farmers" Engraving', icon: Award },
+  ];
+
+  const activeFeatures = isFarmersDay
+    ? (isBack ? farmersBackFeatures : farmersFrontFeatures)
+    : isKineticRun
+      ? (isBack ? kineticBackFeatures : kineticFrontFeatures)
+      : isCancerAwareness
+        ? (isBack ? cancerBackFeatures : cancerFrontFeatures)
+        : (isBack ? backFeatures : frontFeatures);
 
   // ════════ PAST EVENT CLEAN STATIC SHOWCASE (Zero Cloudinary, Zero Flip / 360) ════════
   if (isPastEvent) {
@@ -471,7 +493,21 @@ export function Medal3DViewer({
               className="w-full text-center"
             >
               <p className="text-[0.78rem] sm:text-xs font-semibold text-zinc-300 leading-snug line-clamp-2">
-                {isKineticRun ? (
+                {isFarmersDay ? (
+                  isBack ? (
+                    <>
+                      <span className="text-amber-400 font-bold">Reverse Face: </span>
+                      All-India Farmers Unity Crest, &ldquo;We Run Today For A Better Tomorrow&rdquo; &amp;{" "}
+                      <span className="text-emerald-300 italic font-normal">&ldquo;Live Long Farmers&rdquo;</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-emerald-400 font-bold">Front Face: </span>
+                      3D Farmer &amp; Tractor Relief, Golden Wheat Wreath &amp;{" "}
+                      <span className="text-amber-200 italic font-normal">&ldquo;Respect the Hands That Feed Us&rdquo;</span>
+                    </>
+                  )
+                ) : isKineticRun ? (
                   isBack ? (
                     <>
                       <span className="text-amber-400 font-bold">Reverse Face: </span>
@@ -580,7 +616,9 @@ export function Medal3DViewer({
                   {eventName}
                 </h3>
                 <p className="text-xs text-zinc-400 mt-1">
-                  Full die-cast heavy antique bronze alloy · Ribbon with custom print
+                  {isFarmersDay
+                    ? "Solid die-cast gold-bronze alloy · Green RunnerUp™ satin ribbon"
+                    : "Full die-cast heavy antique bronze alloy · Ribbon with custom print"}
                 </p>
               </div>
 
@@ -609,7 +647,13 @@ export function Medal3DViewer({
                       : "bg-white/10 text-zinc-300 hover:text-white"
                   }`}
                 >
-                  🥇 Front Face (Jet Relief)
+                  {isFarmersDay
+                    ? "🥇 Front Face (Farmer & Tractor)"
+                    : isKineticRun
+                      ? "🥇 Front Face (Sprint Runner)"
+                      : isCancerAwareness
+                        ? "🥇 Front Face (Tree of Life)"
+                        : "🥇 Front Face (Jet Relief)"}
                 </button>
                 <button
                   type="button"
@@ -620,7 +664,13 @@ export function Medal3DViewer({
                       : "bg-white/10 text-zinc-300 hover:text-white"
                   }`}
                 >
-                  🛡️ Back Crest (Ashoka Lion)
+                  {isFarmersDay
+                    ? "🛡️ Back Crest (Live Long Farmers)"
+                    : isKineticRun
+                      ? "🛡️ Back Crest (Challenge Limits)"
+                      : isCancerAwareness
+                        ? "🛡️ Back Crest (Fighter's Creed)"
+                        : "🛡️ Back Crest (Ashoka Lion)"}
                 </button>
               </div>
 

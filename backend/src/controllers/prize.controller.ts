@@ -63,21 +63,22 @@ function buildPrizeItems(
   certificateStatus: string | null,
   medalTracking: { courier: string | null; trackingNumber: string | null; trackingUrl: string | null } | null,
   certificateNumber: string | null,
-  opts: { isCancer?: boolean; isKinetic?: boolean } | boolean = false,
+  opts: { isCancer?: boolean; isKinetic?: boolean; isFarmers?: boolean } | boolean = false,
   bibNumber?: string | null,
 ): PrizeItem[] {
   const isCancer = typeof opts === "boolean" ? opts : Boolean(opts?.isCancer);
   const isKinetic = typeof opts === "object" ? Boolean(opts?.isKinetic) : false;
+  const isFarmers = typeof opts === "object" ? Boolean(opts?.isFarmers) : false;
   const items: PrizeItem[] = [];
 
-  // Certificate logic: For ongoing/upcoming challenges (Kinetic 10-15 Dec), certificate unlocks post-event after audit
-  if (isKinetic) {
+  // Certificate logic: For ongoing/upcoming challenges (Kinetic 10-15 Dec, Farmers Day 23-29 Dec), certificate unlocks post-event after audit
+  if (isKinetic || isFarmers) {
     items.push({
       type: "certificate",
       name: "E-Certificate",
       icon: "certificate",
       status: "processing",
-      statusLabel: "Unlocks 15 Dec",
+      statusLabel: isFarmers ? "Unlocks 29 Dec" : "Unlocks 15 Dec",
       action: null,
     });
   } else if (isCancer) {
@@ -129,13 +130,13 @@ function buildPrizeItems(
   // Medal if in benefits or medalIncluded
   const hasMedal = benefits.some((b) => b.toLowerCase().includes("medal")) || medalStatus !== null;
   if (hasMedal) {
-    if (isKinetic && medalStatus !== "DELIVERED" && medalStatus !== "DISPATCHED") {
+    if ((isKinetic || isFarmers) && medalStatus !== "DELIVERED" && medalStatus !== "DISPATCHED") {
       items.push({
         type: "medal",
-        name: "Kinetic Finisher Medal",
+        name: isFarmers ? "Farmers Day Finisher Medal" : "Kinetic Finisher Medal",
         icon: "medal",
         status: "processing",
-        statusLabel: "Dispatches Post-Event (15 Dec)",
+        statusLabel: isFarmers ? "Dispatches Post-Event (29 Dec)" : "Dispatches Post-Event (15 Dec)",
         tracking: null,
         action: null,
       });
@@ -168,15 +169,27 @@ function buildPrizeItems(
     }
   }
 
-  // T-shirt if in benefits
+  // Keychain & Fridge Magnet if in benefits or Farmers Day
+  if (isFarmers || benefits.some((b) => b.toLowerCase().includes("keychain"))) {
+    items.push({
+      type: "medal",
+      name: "Custom Keychain & Collectible Fridge Magnet",
+      icon: "medal",
+      status: "processing" as PrizeStatus,
+      statusLabel: medalStatus === "DISPATCHED" ? "On the way" : medalStatus === "DELIVERED" ? "Delivered" : "Included in Kit",
+    });
+  }
+
+  // Hoodie / T-shirt if in benefits
+  const hasHoodie = benefits.some((b) => b.toLowerCase().includes("hoodie"));
   const hasTshirt = benefits.some((b) => b.toLowerCase().includes("shirt") || b.toLowerCase().includes("tshirt") || b.toLowerCase().includes("t-shirt") || b.toLowerCase().includes("merch"));
-  if (hasTshirt) {
+  if (hasHoodie || hasTshirt) {
     items.push({
       type: "tshirt",
-      name: "Event T-Shirt",
+      name: hasHoodie || isFarmers || isKinetic ? "Premium Podium Hoodie" : "Event T-Shirt",
       icon: "tshirt",
       status: "processing" as PrizeStatus,
-      statusLabel: medalStatus === "DISPATCHED" ? "On the way" : medalStatus === "DELIVERED" ? "Delivered" : "Dispatch Soon",
+      statusLabel: medalStatus === "DISPATCHED" ? "On the way" : medalStatus === "DELIVERED" ? "Delivered" : "Top 3 Podium Award",
     });
   }
 
@@ -262,8 +275,9 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
   const slugLower = registration.event.slug.toLowerCase();
   const titleLower = registration.event.title.toLowerCase();
   const isKinetic = slugLower.includes("kinetic") || titleLower.includes("kinetic");
-  const isCancer = !isKinetic && (slugLower.includes("cancer") || titleLower.includes("cancer"));
-  const isIaf = !isKinetic && !isCancer && (slugLower.includes("air-force") || slugLower.includes("iaf"));
+  const isFarmers = !isKinetic && (slugLower.includes("farmer") || titleLower.includes("farmer"));
+  const isCancer = !isKinetic && !isFarmers && (slugLower.includes("cancer") || titleLower.includes("cancer"));
+  const isIaf = !isKinetic && !isFarmers && !isCancer && (slugLower.includes("air-force") || slugLower.includes("iaf"));
 
   const prizes = isPaid
     ? buildPrizeItems(
@@ -278,7 +292,7 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
             }
           : null,
         registration.certificate?.certificateNumber ?? null,
-        { isCancer, isKinetic },
+        { isCancer, isKinetic, isFarmers },
         registration.bibNumber,
       )
     : [];
@@ -364,7 +378,8 @@ export async function myPrizes(request: AuthenticatedRequest, response: Response
     const slugLower = reg.event.slug.toLowerCase();
     const titleLower = reg.event.title.toLowerCase();
     const isKinetic = slugLower.includes("kinetic") || titleLower.includes("kinetic");
-    const isCancer = !isKinetic && (slugLower.includes("cancer") || titleLower.includes("cancer"));
+    const isFarmers = !isKinetic && (slugLower.includes("farmer") || titleLower.includes("farmer"));
+    const isCancer = !isKinetic && !isFarmers && (slugLower.includes("cancer") || titleLower.includes("cancer"));
 
     const prizes = buildPrizeItems(
       reg.event.benefits,
@@ -374,7 +389,7 @@ export async function myPrizes(request: AuthenticatedRequest, response: Response
         ? { courier: reg.medalDelivery.courier, trackingNumber: reg.medalDelivery.trackingNumber, trackingUrl: reg.medalDelivery.trackingUrl }
         : null,
       reg.certificate?.certificateNumber ?? null,
-      { isCancer, isKinetic },
+      { isCancer, isKinetic, isFarmers },
       reg.bibNumber,
     );
 

@@ -40,6 +40,8 @@ import {
   publicEvents as staticUpcomingEvents,
   cancerAwarenessEvent,
   kineticRunEvent,
+  farmersDayEvent,
+  IS_FARMERS_DAY_LIVE,
   getEventMedalImage,
   type PublicEvent,
 } from "../data/events";
@@ -96,6 +98,10 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
   const slug = (event.slug || "").toLowerCase();
   const name = ((event.name || (event as any).title || "") as string).toLowerCase();
 
+  const isFarmersDay =
+    slug.includes("farmer") ||
+    name.includes("farmer");
+
   const isKineticRun =
     slug.includes("kinetic") ||
     name.includes("kinetic") ||
@@ -115,24 +121,9 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
   const isMedalCard = true; // Every RunnerUp challenge awards a handcrafted die-cast metal medal
 
   const defaultPoster =
-    (isKineticRun
-      ? "/images/kinetic-run-medal-card.webp"
-      : isCancerAwareness
-        ? "/images/cancer-awareness-medal-front.webp"
-        : isAirForce
-          ? "/images/iaf-medal-front-card.webp"
-          : event.bannerImageUrl && !event.bannerImageUrl.includes("res.cloudinary.com") && !event.bannerImageUrl.endsWith("-4k.png")
-            ? event.bannerImageUrl
-            : FALLBACK_EVENT_IMAGES[event.slug]) || `/events/${event.slug}.webp`;
-  const [imgSrc, setImgSrc] = useState<string | undefined>(defaultPoster);
-  const [imgFailed, setImgFailed] = useState(false);
-  const hasBannerImage = Boolean(imgSrc) && !imgFailed;
-  const isClosed = !isKineticRun && (isCancerAwareness || event.status === "closed" || event.status === "past" || isAirForce);
-  const scarcity = useMemo(() => getEventScarcity(event.slug, isClosed), [event.slug, isClosed]);
-
-  useEffect(() => {
-    const nextPoster =
-      (isKineticRun
+    (isFarmersDay
+      ? "/images/farmers-day-medal-card.webp"
+      : isKineticRun
         ? "/images/kinetic-run-medal-card.webp"
         : isCancerAwareness
           ? "/images/cancer-awareness-medal-front.webp"
@@ -141,9 +132,28 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
             : event.bannerImageUrl && !event.bannerImageUrl.includes("res.cloudinary.com") && !event.bannerImageUrl.endsWith("-4k.png")
               ? event.bannerImageUrl
               : FALLBACK_EVENT_IMAGES[event.slug]) || `/events/${event.slug}.webp`;
+  const [imgSrc, setImgSrc] = useState<string | undefined>(defaultPoster);
+  const [imgFailed, setImgFailed] = useState(false);
+  const hasBannerImage = Boolean(imgSrc) && !imgFailed;
+  const isClosed = !isFarmersDay && !isKineticRun && (isCancerAwareness || event.status === "closed" || event.status === "past" || isAirForce);
+  const scarcity = useMemo(() => getEventScarcity(event.slug, isClosed), [event.slug, isClosed]);
+
+  useEffect(() => {
+    const nextPoster =
+      (isFarmersDay
+        ? "/images/farmers-day-medal-card.webp"
+        : isKineticRun
+          ? "/images/kinetic-run-medal-card.webp"
+          : isCancerAwareness
+            ? "/images/cancer-awareness-medal-front.webp"
+            : isAirForce
+              ? "/images/iaf-medal-front-card.webp"
+              : event.bannerImageUrl && !event.bannerImageUrl.includes("res.cloudinary.com") && !event.bannerImageUrl.endsWith("-4k.png")
+                ? event.bannerImageUrl
+                : FALLBACK_EVENT_IMAGES[event.slug]) || `/events/${event.slug}.webp`;
     setImgSrc(nextPoster);
     setImgFailed(false);
-  }, [event.bannerImageUrl, event.slug, isAirForce, isCancerAwareness, isKineticRun]);
+  }, [event.bannerImageUrl, event.slug, isAirForce, isCancerAwareness, isKineticRun, isFarmersDay]);
 
   const router = useRouter();
 
@@ -180,7 +190,7 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
       {/* Banner / Poster - Generous Height with 100% Unclipped Medal Display */}
       <div className="relative overflow-hidden h-72 sm:h-80 bg-gradient-to-b from-[#141d29]/80 via-[#0d141d] to-[#080c10]">
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-[1]">
-          <div className={`h-56 w-56 rounded-full ${isCancerAwareness ? "bg-purple-600/25" : isKineticRun ? "bg-orange-500/20" : "bg-amber-500/15"} blur-3xl`} />
+          <div className={`h-56 w-56 rounded-full ${isFarmersDay ? "bg-emerald-500/20" : isCancerAwareness ? "bg-purple-600/25" : isKineticRun ? "bg-orange-500/20" : "bg-amber-500/15"} blur-3xl`} />
         </div>
 
         {imgSrc && !imgFailed ? (
@@ -188,12 +198,14 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               alt={event.name}
-              className={`h-full w-auto max-h-full max-w-full object-contain transition-all duration-500 group-hover:scale-105 drop-shadow-[0_20px_45px_rgba(0,0,0,0.95)] select-none ${isKineticRun ? "scale-105 sm:scale-100" : ""}`}
+              className={`h-full w-auto max-h-full max-w-full object-contain transition-all duration-500 group-hover:scale-105 drop-shadow-[0_20px_45px_rgba(0,0,0,0.95)] select-none ${isKineticRun || isFarmersDay ? "scale-105 sm:scale-100" : ""}`}
               src={imgSrc}
               loading={index < 3 ? "eager" : "lazy"}
               decoding="async"
               onError={() => {
-                if (isKineticRun) {
+                if (isFarmersDay) {
+                  setImgSrc("/images/farmers-day-medal-card.png");
+                } else if (isKineticRun) {
                   setImgSrc("/images/kinetic-run-medal-card.png");
                 } else if (isCancerAwareness) {
                   setImgSrc("/images/cancer-awareness-medal-front.png");
@@ -219,7 +231,16 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
 
         {/* Top Badges */}
         <div className="absolute top-0 inset-x-0 z-10 p-3 sm:p-4 flex items-start justify-between gap-1.5 sm:gap-2 pointer-events-none">
-          {isKineticRun ? (
+          {isFarmersDay ? (
+            <>
+              <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-emerald-500/50 bg-[#0b1f15]/90 backdrop-blur-md px-3 py-1 text-[0.65rem] sm:text-[0.7rem] font-black text-emerald-300 shadow-md shrink-0">
+                <span>🌾 Farmers Day</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/50 bg-emerald-950/85 backdrop-blur-md px-2.5 py-1 text-[0.65rem] sm:text-[0.68rem] font-bold text-emerald-300 shadow-md shrink-0">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live &amp; Open
+              </span>
+            </>
+          ) : isKineticRun ? (
             <>
               <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-amber-500/50 bg-[#1e1308]/90 backdrop-blur-md px-3 py-1 text-[0.65rem] sm:text-[0.7rem] font-black text-amber-300 shadow-md shrink-0">
                 <span>⚡ Kinetic Run</span>
@@ -271,7 +292,15 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
         </div>
 
         {/* Challenge Status Descriptor Bar */}
-        {isKineticRun ? (
+        {isFarmersDay ? (
+          <div className="mb-3 flex items-center justify-between gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[0.72rem] font-bold text-emerald-300 shadow-sm">
+            <span className="flex items-center gap-1.5">
+              <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <span>Limited Edition 3D Kisan Diwas Medal</span>
+            </span>
+            <span className="font-mono text-amber-300 font-extrabold">23–29 Dec 2026</span>
+          </div>
+        ) : isKineticRun ? (
           <div className="mb-3 flex items-center justify-between gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[0.72rem] font-bold text-amber-300 shadow-sm">
             <span className="flex items-center gap-1.5">
               <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />
@@ -540,13 +569,18 @@ function deduplicateEvents(list: PublicEvent[]): PublicEvent[] {
   const seenNames = new Set<string>();
   const result: PublicEvent[] = [];
   for (const ev of list) {
+    const isFarmer =
+      ev.slug.includes("farmer") ||
+      (ev.name && ev.name.toLowerCase().includes("farmer"));
+    if (isFarmer && !IS_FARMERS_DAY_LIVE) continue;
+
     const isAirForce =
       ev.slug.includes("air-force") ||
       ev.slug.includes("airforce") ||
       ev.slug === "iaf-2026" ||
       (ev.name && ev.name.toLowerCase().includes("air force"));
 
-    const key = isAirForce ? "canonical-iaf-event" : ev.slug;
+    const key = isFarmer ? "canonical-farmers-day-event" : isAirForce ? "canonical-iaf-event" : ev.slug;
     const nameKey = ev.name ? ev.name.toLowerCase().trim().replace(/\s+/g, " ") : key;
     if (seenKeys.has(key) || seenNames.has(nameKey)) continue;
     seenKeys.add(key);
@@ -723,6 +757,7 @@ export function EventsCatalog() {
         if (cancelled) return;
 
         const mappedUpcoming = deduplicateEvents([
+          ...(IS_FARMERS_DAY_LIVE ? [farmersDayEvent] : []),
           ...upcomingApi.map((event) => mapApiEventToPublic(event, "upcoming")),
           cancerAwarenessEvent,
           kineticRunEvent,

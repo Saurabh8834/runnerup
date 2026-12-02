@@ -181,7 +181,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
     "@context": "https://schema.org",
     "@type": "Product",
     name: `${event.name} — Finisher Medal & Runner Kit`,
-    description: `Official registration for ${event.name} (${event.distance}). Includes authentic 3D embossed solid metal medal, ${event.slug.includes("kinetic") ? "exclusive premium podium hoodie for top 3 finishers" : "DRI-FIT runner t-shirt"}, GPS tracking verification, QR e-certificate, and free shipping across India.`,
+    description: `Official registration for ${event.name} (${event.distance}). Includes authentic 3D embossed solid metal medal, ${event.slug.includes("farmer") ? "custom keychain, collectible fridge magnet, exclusive premium podium hoodie for top 3 finishers" : event.slug.includes("kinetic") ? "exclusive premium podium hoodie for top 3 finishers" : "DRI-FIT runner t-shirt"}, GPS tracking verification, QR e-certificate, and free shipping across India.`,
     image: eventImageUrl,
     sku: `RUNNERUP-${event.slug.toUpperCase()}`,
     brand: {
@@ -227,7 +227,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
         name: `When will I receive my finisher medal for ${event.name}?`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Finisher medals and performance t-shirts are dispatched to your registered postal address via tracked courier within 7-10 business days after your GPS run proof is verified.",
+          text: `Finisher medals and ${event.slug.includes("kinetic") || event.slug.includes("farmer") ? "podium hoodies" : "performance t-shirts"} are dispatched to your registered postal address via tracked courier within 7-10 business days after your GPS run proof is verified.`,
         },
       },
       {
@@ -318,7 +318,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                   lead="If it's not covered here, our team is one WhatsApp message away."
                 />
                 <div className="mt-10 sm:mt-14">
-                  <EventFaq />
+                  <EventFaq event={event} />
                 </div>
               </div>
             </section>

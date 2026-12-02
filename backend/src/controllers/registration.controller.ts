@@ -771,6 +771,7 @@ function hashSeed(str: string): number {
 
 function getEventBibPrefix(eventSlug: string, eventTitle = ""): string {
   const s = eventSlug.toLowerCase();
+  if (s.includes("farmer")) return "FMR";
   if (s.includes("kinetic") || s.includes("krun")) return "KRUN";
   if (s.includes("cancer")) return "NCAD";
   if (s.includes("air-force") || s.includes("iaf")) return "IAF";
@@ -1240,9 +1241,10 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
   }> = [];
 
   const isKineticEvent = event.slug.includes("kinetic") || event.slug.includes("krun");
+  const isFarmersEvent = event.slug.includes("farmer");
 
-  if (isKineticEvent) {
-    // Kinetic Run Virtual Challenge is an upcoming event (race takes place 10–15 Dec).
+  if (isKineticEvent || isFarmersEvent) {
+    // Upcoming official events (Kinetic 10-15 Dec, Farmers Day 23-29 Dec):
     // The verified leaderboard is strictly closed / empty until the race concludes and proofs are audited!
     rankedLeaderboard = [];
     const rosterList = allParticipants.length > 0 ? allParticipants : [];
@@ -1273,8 +1275,8 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
     // Sort strictly by finish time ascending
     mergedRows.sort((a, b) => (a.finishTimeSeconds ?? 999999) - (b.finishTimeSeconds ?? 999999));
 
-    // Pad ONLY if real participants are very few (< 15) for niche test events (NEVER for real official IAF, Cancer, or Kinetic events)
-    if (mergedRows.length < 15 && !event.slug.includes("air-force") && !event.slug.includes("cancer") && !event.slug.includes("iaf") && !isKineticEvent) {
+    // Pad ONLY if real participants are very few (< 15) for niche test events (NEVER for real official IAF, Cancer, Kinetic, or Farmers Day events)
+    if (mergedRows.length < 15 && !event.slug.includes("air-force") && !event.slug.includes("cancer") && !event.slug.includes("iaf") && !isKineticEvent && !isFarmersEvent) {
       const paddedRows = generateEventLeaderboard(event.slug, event.title, activeDistance, 60);
       const lastTime = mergedRows[mergedRows.length - 1]?.finishTimeSeconds || Math.round(activeKm * 320);
       let nextTime = lastTime + 15;
@@ -1357,7 +1359,7 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
       }
     }
 
-    if (participantRoster.length < 15 && !event.slug.includes("air-force") && !event.slug.includes("cancer") && !event.slug.includes("iaf") && !isKineticEvent) {
+    if (participantRoster.length < 15 && !event.slug.includes("air-force") && !event.slug.includes("cancer") && !event.slug.includes("iaf") && !isKineticEvent && !isFarmersEvent) {
       const eventRoster = generateEventRoster(event.slug, event.title, activeDistance, 40);
       const remaining = Math.max(0, 40 - participantRoster.length);
       eventRoster.slice(0, remaining).forEach((p) => {

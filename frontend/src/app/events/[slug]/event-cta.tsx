@@ -23,6 +23,9 @@ export function EventCta({ event }: { event: PublicEvent }) {
   )}`;
 
   const cleanPrice = event.price.replace(/^Rs\.\s*/i, "").replace(/^₹/, "").trim() || "499";
+  const isFarmersDay =
+    event.slug.includes("farmer") ||
+    event.name.toLowerCase().includes("farmer");
 
   return (
     <section className="relative overflow-hidden pt-8 pb-2 sm:pt-12 sm:pb-4 border-t border-white/10 bg-gradient-to-b from-[#0a0f14] via-[#0d141d] to-[#080c10]">
@@ -39,16 +42,26 @@ export function EventCta({ event }: { event: PublicEvent }) {
               {/* VIP Eyebrow Badge */}
               <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-amber-300 mb-4 shadow-sm">
                 <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                <span>Limited Edition Finisher Medal</span>
+                <span>{isFarmersDay ? "🌾 Kisan Diwas Edition · 23–29 Dec 2026" : "Limited Edition Finisher Medal"}</span>
               </div>
 
               {/* Main Headline */}
               <h2 className="font-display font-black text-2xl sm:text-4xl uppercase tracking-tight text-white leading-tight">
-                Ready to Earn Your <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-[#ff5e3a]">Official Finisher Medal</span>?
+                {isFarmersDay ? (
+                  <>
+                    Run Today For a <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-emerald-400">Better Tomorrow</span>
+                  </>
+                ) : (
+                  <>
+                    Ready to Earn Your <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-[#ff5e3a]">Official Finisher Medal</span>?
+                  </>
+                )}
               </h2>
 
               <p className="mt-2 text-xs sm:text-sm text-zinc-300 max-w-lg leading-relaxed">
-                Complete your distance anywhere across India on your own schedule. Handcrafted 3D metal medal, digital bib, and certificate shipped directly to your door.
+                {isFarmersDay
+                  ? "Complete your 1.5 km to 21 km distance anywhere across India between 23–29 December 2026. Dual-sided 3D Farmers Day metal medal, custom keychain, collectible fridge magnet, digital bib, and QR e-certificate shipped free to your door."
+                  : "Complete your distance anywhere across India on your own schedule. Handcrafted 3D metal medal, digital bib, and certificate shipped directly to your door."}
               </p>
 
               {/* Countdown (Clean, single header) */}

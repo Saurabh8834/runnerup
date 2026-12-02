@@ -53,13 +53,16 @@ export function resolveLegacyBib(rawQuery: string): LegacyBibEntry | null {
   const trimmed = rawQuery.trim();
   const upper = trimmed.toUpperCase();
 
-  // Strict isolation: Never resolve legacy IAF records for Kinetic Run or Cancer Awareness queries
+  // Strict isolation: Never resolve legacy IAF records for Kinetic Run, Cancer Awareness, or Farmers Day queries
   if (
     upper.includes("KRUN") ||
     upper.includes("KINETIC") ||
     upper.includes("KRVC") ||
     upper.includes("NCAD") ||
-    upper.includes("CANCER")
+    upper.includes("CANCER") ||
+    upper.includes("FARMER") ||
+    upper.includes("KISAN") ||
+    upper.includes("FMR")
   ) {
     return null;
   }

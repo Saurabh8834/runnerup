@@ -27,6 +27,7 @@ export async function verifyCertificate(request: Request, response: Response) {
     .replace(/^CERT-IAF26-/i, "")
     .replace(/^CERT-NCAD-/i, "")
     .replace(/^CERT-KRUN-/i, "")
+    .replace(/^CERT-FMR-/i, "")
     .replace(/^CERT-/i, "")
     .trim();
   const cleanBibDigits = strippedParam.replace(/\D/g, "") || cleanDigits;
@@ -37,18 +38,21 @@ export async function verifyCertificate(request: Request, response: Response) {
   // Resolve legacy IAF bib / certificate mapping (e.g. CERT-IAF26-IAFD495096, IAFD-495096, 495096, 7839427810)
   const legacyEntry = resolveLegacyBib(rawParam);
 
-  const isKineticQuery = /^CERT-KRUN/i.test(rawParam) || /^KRUN/i.test(rawParam) || /kinetic/i.test(rawParam);
-  const isCancerQuery = /^CERT-NCAD/i.test(rawParam) || /^NCAD/i.test(rawParam) || /cancer/i.test(rawParam);
-  const isIafQuery = !isKineticQuery && !isCancerQuery && (Boolean(legacyEntry) || /^CERT-IAF/i.test(rawParam) || /^IAF/i.test(rawParam));
+  const isFarmersQuery = /^CERT-FMR/i.test(rawParam) || /^FMR/i.test(rawParam) || /farmer/i.test(rawParam);
+  const isKineticQuery = !isFarmersQuery && (/^CERT-KRUN/i.test(rawParam) || /^KRUN/i.test(rawParam) || /kinetic/i.test(rawParam));
+  const isCancerQuery = !isFarmersQuery && (/^CERT-NCAD/i.test(rawParam) || /^NCAD/i.test(rawParam) || /cancer/i.test(rawParam));
+  const isIafQuery = !isFarmersQuery && !isKineticQuery && !isCancerQuery && (Boolean(legacyEntry) || /^CERT-IAF/i.test(rawParam) || /^IAF/i.test(rawParam));
 
   // Strict event slug filtering to prevent cross-event bib/certificate collisions
-  const eventSlugFilter = isKineticQuery
-    ? { slug: { contains: "kinetic", mode } }
-    : isCancerQuery
-      ? { slug: { contains: "cancer", mode } }
-      : isIafQuery
-        ? { slug: { contains: "air-force", mode } }
-        : undefined;
+  const eventSlugFilter = isFarmersQuery
+    ? { slug: { contains: "farmer", mode } }
+    : isKineticQuery
+      ? { slug: { contains: "kinetic", mode } }
+      : isCancerQuery
+        ? { slug: { contains: "cancer", mode } }
+        : isIafQuery
+          ? { slug: { contains: "air-force", mode } }
+          : undefined;
 
   const phoneFilter = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : null;
   const isEmail = rawParam.includes("@");
@@ -65,10 +69,17 @@ export async function verifyCertificate(request: Request, response: Response) {
   async function resolveRegCertificate(targetReg: TargetReg): Promise<CertificateWithRegistration> {
     const evSlug = targetReg.event?.slug?.toLowerCase() || "";
     const isTargetKinetic = evSlug.includes("kinetic");
+    const isTargetFarmers = evSlug.includes("farmer");
     if (isTargetKinetic) {
       throw new ApiError(
         403,
         "Certificate locked. The Kinetic Run Virtual Challenge takes place on 10–15 December 2026. Official verified finisher certificates unlock automatically after the challenge concludes on 15 December.",
+      );
+    }
+    if (isTargetFarmers) {
+      throw new ApiError(
+        403,
+        "Certificate locked. The Farmers Day Virtual Challenge takes place on 23–29 December 2026. Official verified finisher certificates unlock automatically after the challenge concludes on 29 December.",
       );
     }
 
@@ -83,15 +94,20 @@ export async function verifyCertificate(request: Request, response: Response) {
     const cleanBibNum = targetReg.bibNumber
       .replace(/^NCAD-?/i, "")
       .replace(/^KRUN-?/i, "")
+      .replace(/^FMR-?/i, "")
       .replace(/^IAF26-?/i, "")
       .replace(/[^A-Za-z0-9]/g, "") || targetReg.bibNumber.replace(/[^A-Za-z0-9]/g, "");
-    const prefix = evSlug.includes("cancer")
-      ? "CERT-NCAD"
-      : "CERT-IAF26";
+    const prefix = evSlug.includes("farmer")
+      ? "CERT-FMR"
+      : evSlug.includes("cancer")
+        ? "CERT-NCAD"
+        : "CERT-IAF26";
     const certNum = `${prefix}-${cleanBibNum}`;
-    const issuedDate = evSlug.includes("cancer")
-      ? new Date("2026-11-17T18:00:00.000Z")
-      : new Date("2026-10-31T06:30:00.000Z");
+    const issuedDate = evSlug.includes("farmer")
+      ? new Date("2026-12-29T18:00:00.000Z")
+      : evSlug.includes("cancer")
+        ? new Date("2026-11-17T18:00:00.000Z")
+        : new Date("2026-10-31T06:30:00.000Z");
     return prisma.certificate.create({
       data: {
         registrationId: targetReg.id,
@@ -179,6 +195,7 @@ export async function verifyCertificate(request: Request, response: Response) {
     bibCandidates.push(`NCAD-${cleanBibDigits}`);
     bibCandidates.push(`IAF26-${cleanBibDigits}`);
     bibCandidates.push(`KRUN-${cleanBibDigits}`);
+    bibCandidates.push(`FMR-${cleanBibDigits}`);
   }
   if (strippedParam && !bibCandidates.includes(strippedParam)) {
     bibCandidates.push(strippedParam);
@@ -192,18 +209,22 @@ export async function verifyCertificate(request: Request, response: Response) {
 
   if (!certificate && !isEmail && bibCandidates.length > 0) {
     const certNumCandidates: string[] = [];
-    if (isCancerQuery || (!isKineticQuery && !isIafQuery)) {
+    if (isCancerQuery || (!isFarmersQuery && !isKineticQuery && !isIafQuery)) {
       if (cleanBibDigits) certNumCandidates.push(`CERT-NCAD-${cleanBibDigits}`);
       if (cleanDigits && cleanDigits !== cleanBibDigits) certNumCandidates.push(`CERT-NCAD-${cleanDigits}`);
       if (prefix6) certNumCandidates.push(`CERT-NCAD-${prefix6}`);
     }
-    if (isIafQuery || (!isKineticQuery && !isCancerQuery)) {
+    if (isIafQuery || (!isFarmersQuery && !isKineticQuery && !isCancerQuery)) {
       if (cleanBibDigits) certNumCandidates.push(`CERT-IAF26-${cleanBibDigits}`);
       if (cleanDigits && cleanDigits !== cleanBibDigits) certNumCandidates.push(`CERT-IAF26-${cleanDigits}`);
     }
     if (isKineticQuery) {
       if (cleanBibDigits) certNumCandidates.push(`CERT-KRUN-${cleanBibDigits}`);
       if (cleanDigits && cleanDigits !== cleanBibDigits) certNumCandidates.push(`CERT-KRUN-${cleanDigits}`);
+    }
+    if (isFarmersQuery) {
+      if (cleanBibDigits) certNumCandidates.push(`CERT-FMR-${cleanBibDigits}`);
+      if (cleanDigits && cleanDigits !== cleanBibDigits) certNumCandidates.push(`CERT-FMR-${cleanDigits}`);
     }
 
     certificate = await prisma.certificate.findFirst({
@@ -293,16 +314,17 @@ export async function verifyCertificate(request: Request, response: Response) {
   const event = certificate.registration.event;
   const eventSlug = (event.slug || "").toLowerCase();
   const isKinetic = eventSlug.includes("kinetic");
+  const isFarmers = eventSlug.includes("farmer");
   const isCancer = eventSlug.includes("cancer");
   const now = new Date();
   const eventEndsAt = event.endsAt ? new Date(event.endsAt) : null;
-  const isEventConcluded = !isKinetic && (eventEndsAt ? now > eventEndsAt : true);
+  const isEventConcluded = !isKinetic && !isFarmers && (eventEndsAt ? now > eventEndsAt : true);
   const isAdminDemo =
     rawParam.includes("1999") ||
     rawParam.toLowerCase().includes("sourav") ||
     certificate.certificateNumber.includes("1999");
 
-  if (isKinetic && !isAdminDemo) {
+  if ((isKinetic || isFarmers) && !isAdminDemo) {
     throw new ApiError(
       403,
       "Certificate locked. Official finisher certificates are currently undergoing final audit and validation. They will unlock upon official release announcement.",

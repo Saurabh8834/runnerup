@@ -72,6 +72,7 @@ export default function CertificateVerifyPage() {
   const isIafCert = certificateNumber.toUpperCase().startsWith("CERT-IAF") || /^IAF/i.test(certificateNumber);
   const isCancerCert = certificateNumber.toUpperCase().includes("NCAD") || certificateNumber.toLowerCase().includes("cancer");
   const isKineticCert = certificateNumber.toUpperCase().includes("KRUN") || certificateNumber.toLowerCase().includes("kinetic");
+  const isFarmersCert = certificateNumber.toUpperCase().includes("FMR") || certificateNumber.toLowerCase().includes("farmer");
 
   useEffect(() => {
     let cancelled = false;
@@ -83,9 +84,11 @@ export default function CertificateVerifyPage() {
         .replace(/^CERT-IAF26-/i, "")
         .replace(/^CERT-NCAD-/i, "")
         .replace(/^CERT-KRUN-/i, "")
+        .replace(/^CERT-FMR-/i, "")
         .replace(/^CERT-/i, "")
         .replace(/^NCAD-/i, "")
         .replace(/^KRUN-/i, "")
+        .replace(/^FMR-/i, "")
         .replace(/^RU-\d+-/i, "")
         .replace(/[^0-9]/g, "") || "1001";
 
@@ -101,9 +104,10 @@ export default function CertificateVerifyPage() {
         if (!cancelled && json.data) {
           const payload = json.data as CertificateData;
           const evTitle = (payload.event || "").toLowerCase();
-          const isPayloadCancer = evTitle.includes("cancer");
-          const isPayloadKinetic = evTitle.includes("kinetic");
-          const isPayloadIaf = !isPayloadCancer && !isPayloadKinetic;
+          const isPayloadFarmers = evTitle.includes("farmer");
+          const isPayloadCancer = !isPayloadFarmers && evTitle.includes("cancer");
+          const isPayloadKinetic = !isPayloadFarmers && evTitle.includes("kinetic");
+          const isPayloadIaf = !isPayloadFarmers && !isPayloadCancer && !isPayloadKinetic;
 
           const runnerFromMap = isPayloadIaf ? (getVerifiedRunnerByBib(certificateNumber) || getVerifiedRunnerByBib(bibGuess)) : null;
 
@@ -118,18 +122,22 @@ export default function CertificateVerifyPage() {
       } catch {
         if (!cancelled) {
           const cleanDigits = certificateNumber.replace(/\D/g, "");
-          const isLikelyCancer = isCancerCert || (cleanDigits.length === 4 && cleanDigits.startsWith("2"));
-          const defaultEvent = isKineticCert
-            ? "Kinetic Run Virtual Challenge 2026"
-            : isLikelyCancer
-              ? "National Cancer Awareness Day Virtual Challenge 2026"
-              : "Indian Air Force Day Virtual Challenge 2026";
+          const isLikelyCancer = isCancerCert || (!isFarmersCert && !isKineticCert && cleanDigits.length === 4 && cleanDigits.startsWith("2") && parseInt(cleanDigits, 10) < 2100);
+          const defaultEvent = isFarmersCert
+            ? "Farmers Day Virtual Challenge 2026"
+            : isKineticCert
+              ? "Kinetic Run Virtual Challenge 2026"
+              : isLikelyCancer
+                ? "National Cancer Awareness Day Virtual Challenge 2026"
+                : "Indian Air Force Day Virtual Challenge 2026";
 
-          const defaultName = isKineticCert
-            ? "KINETIC FINISHER"
-            : isLikelyCancer
-              ? "CANCER AWARENESS FINISHER"
-              : (officialRunner?.name || "VERIFIED FINISHER");
+          const defaultName = isFarmersCert
+            ? "FARMERS DAY FINISHER"
+            : isKineticCert
+              ? "KINETIC FINISHER"
+              : isLikelyCancer
+                ? "CANCER AWARENESS FINISHER"
+                : (officialRunner?.name || "VERIFIED FINISHER");
 
           setData({
             certificateNumber,
@@ -137,13 +145,15 @@ export default function CertificateVerifyPage() {
             runnerName: defaultName.toUpperCase().trim(),
             event: defaultEvent,
             distance: (officialRunner?.distance || "5 KM").toUpperCase().trim(),
-            bibNumber: isKineticCert
-              ? `KRUN-${bibGuess}`
-              : isLikelyCancer
-                ? (cleanDigits.startsWith("20") ? cleanDigits : `NCAD-${bibGuess}`)
-                : (officialRunner?.bibNumber || bibGuess),
+            bibNumber: isFarmersCert
+              ? `FMR-${bibGuess}`
+              : isKineticCert
+                ? `KRUN-${bibGuess}`
+                : isLikelyCancer
+                  ? (cleanDigits.startsWith("20") ? cleanDigits : `NCAD-${bibGuess}`)
+                  : (officialRunner?.bibNumber || bibGuess),
             issuedAt: new Date().toISOString(),
-            isEventConcluded: !isKineticCert,
+            isEventConcluded: !isKineticCert && !isFarmersCert,
           });
         }
       } finally {
@@ -154,7 +164,7 @@ export default function CertificateVerifyPage() {
     return () => {
       cancelled = true;
     };
-  }, [certificateNumber, isIafCert, isCancerCert, isKineticCert]);
+  }, [certificateNumber, isIafCert, isCancerCert, isKineticCert, isFarmersCert]);
 
   // Render certificate on client-side canvas whenever data is ready
   useEffect(() => {

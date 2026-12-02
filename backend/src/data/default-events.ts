@@ -26,6 +26,37 @@ export type DefaultEvent = {
 
 export const defaultEvents: DefaultEvent[] = [
   {
+    title: "Farmers Day Virtual Challenge 2026",
+    slug: "farmers-day-virtual-challenge-2026",
+    description:
+      "Honor India's farmers with every step. Run, walk, or cycle anywhere across India between 23–29 December during National Farmers Day week, celebrate the hands that feed us, and earn your limited-edition 3D sculpted Farmers Day Finisher Medal.",
+    startsAt: new Date("2026-12-23T00:00:00.000Z"),
+    endsAt: new Date("2026-12-29T23:59:59.000Z"),
+    proofClosesAt: new Date("2026-12-31T23:59:59.000Z"),
+    distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
+    priceInPaise: 49900, // ₹499
+    status: "OPEN",
+    city: "Virtual (All India)",
+    featured: true,
+    medalIncluded: true,
+    activityTypes: ["running", "walking", "cycling"],
+    bannerImageUrl: "/images/farmers-day-medal-front.webp",
+    medalImageUrl: "/images/farmers-day-medal-front.webp",
+    banner: "Farmers Day Virtual Challenge",
+    reward: "Die-Cast Solid Metal Farmers Day Finisher Medal + Custom Keychain + Fridge Magnet + Premium Podium Hoodie + Digital Bib + E-Certificate",
+    highlight: "National Farmers Day Challenge · 23–29 Dec · Respect the Hands That Feed Us",
+    benefits: [
+      "Die-Cast Solid Metal Farmers Day Finisher Medal with Green RunnerUp™ Ribbon",
+      "Dual-Sided Crest: 'Respect the Hands That Feed Us' & 'Live Long Farmers'",
+      "Custom Keepsake Keychain & Collectible Fridge Magnet Included",
+      "Official Digital Race Bib with Unique Runner Number",
+      "Exclusive Premium Hoodie Award for Top 3 Podium Finishers",
+      "100% Free Doorstep Courier Delivery Across India",
+      "Works with Strava, Garmin, Apple & NRC",
+      "Official Verifiable E-Certificate with Instant QR Verification",
+    ],
+  },
+  {
     title: "Kinetic Run Virtual Challenge 2026",
     slug: "kinetic-run-virtual-challenge-2026",
     description:

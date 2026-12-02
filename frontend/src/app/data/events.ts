@@ -43,6 +43,40 @@ export type PublicEvent = {
 // Set to true after "JAI MATA DI" to make Kinetic Run live for all users.
 export const IS_KINETIC_RUN_LIVE = true;
 
+// Set to true after "GO AHEAD" to make Farmers Day Virtual Challenge live for all users.
+export const IS_FARMERS_DAY_LIVE = true;
+
+export const farmersDayEvent: PublicEvent = {
+  name: "Farmers Day Virtual Challenge 2026",
+  slug: "farmers-day-virtual-challenge-2026",
+  date: "23–29 December 2026",
+  distance: "1.5 km / 3 km / 5 km / 10 km / 21 km",
+  price: "Rs. 499",
+  description:
+    "Honor India's farmers with every step. Run, walk, or cycle anywhere across India between 23–29 December during National Farmers Day week, celebrate the hands that feed us, and earn your limited-edition 3D sculpted Farmers Day Finisher Medal.",
+  highlight: "National Farmers Day Challenge · 23–29 Dec · Respect the Hands That Feed Us",
+  banner: "Farmers Day Virtual Challenge",
+  bannerImageUrl: "/images/farmers-day-medal-front.webp",
+  medalImageUrl: "/images/farmers-day-medal-front.webp",
+  reward: "Die-Cast Solid Metal Farmers Day Finisher Medal + Custom Keychain + Fridge Magnet + Premium Podium Hoodie + Digital Bib + E-Certificate",
+  showCouponOnCard: false,
+  status: "upcoming",
+  compareAtPrice: "Rs. 799",
+  activityTypes: ["running", "walking", "cycling"],
+  startsAt: "2026-12-23T00:00:00.000Z",
+  endsAt: "2026-12-29T23:59:59.000Z",
+  benefits: [
+    "Die-Cast Solid Metal Farmers Day Finisher Medal with Green RunnerUp™ Ribbon",
+    "Dual-Sided Crest: 'Respect the Hands That Feed Us' & 'Live Long Farmers'",
+    "Custom Keepsake Keychain & Collectible Fridge Magnet Included",
+    "Official Digital Race Bib with Unique Runner Number",
+    "Exclusive Premium Hoodie Award for Top 3 Podium Finishers",
+    "100% Free Doorstep Courier Delivery Across India",
+    "Works with Strava, Garmin, Apple & NRC",
+    "Official Verifiable E-Certificate with Instant QR Verification",
+  ],
+};
+
 export const kineticRunEvent: PublicEvent = {
   name: "Kinetic Run Virtual Challenge 2026",
   slug: "kinetic-run-virtual-challenge-2026",
@@ -101,6 +135,7 @@ export const cancerAwarenessEvent: PublicEvent = {
 };
 
 export const allPublicEvents: PublicEvent[] = [
+  ...(IS_FARMERS_DAY_LIVE ? [farmersDayEvent] : []),
   kineticRunEvent,
   cancerAwarenessEvent,
   {
@@ -296,6 +331,12 @@ export const pastEvents = allPublicEvents.filter((event) => event.status === "pa
 export const upcomingEvents = publicEvents;
 
 export function getEventMedalImages(slug: string): { front: string; back: string } {
+  if (slug.includes("farmer")) {
+    return {
+      front: "/images/farmers-day-medal-front.webp",
+      back: "/images/farmers-day-medal-back.webp",
+    };
+  }
   if (slug.includes("kinetic") || slug.includes("krun")) {
     return {
       front: "/images/kinetic-run-medal-front.webp",
@@ -328,6 +369,9 @@ export function getEventMedalImages(slug: string): { front: string; back: string
 }
 
 export function getEventMedalImage(slug: string): string {
+  if (slug.includes("farmer")) {
+    return "/images/farmers-day-medal-front.webp";
+  }
   if (slug.includes("kinetic") || slug.includes("krun")) {
     return "/images/kinetic-run-medal-front.webp";
   }
@@ -359,6 +403,13 @@ export function getEventMedalImage(slug: string): string {
 }
 
 export function getEventBySlug(slug: string) {
+  if (
+    slug === "farmers-day-virtual-challenge-2026" ||
+    slug === "farmers-day" ||
+    slug.includes("farmer")
+  ) {
+    return farmersDayEvent;
+  }
   if (
     slug === "kinetic-run-virtual-challenge-2026" ||
     slug === "kinetic-run" ||

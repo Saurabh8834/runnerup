@@ -294,8 +294,13 @@ export function DashboardClient() {
   const handleDownloadBib = async (reg: Registration) => {
     const slugLower = (reg.event?.slug || "").toLowerCase();
     const titleLower = (reg.event?.title || "").toLowerCase();
+    const isFarmers = slugLower.includes("farmer") || titleLower.includes("farmer");
     const isKinetic = slugLower.includes("kinetic") || titleLower.includes("kinetic");
     const isCancer = slugLower.includes("cancer") || titleLower.includes("cancer");
+    if (isFarmers) {
+      alert("Digital race bibs will unlock automatically after the challenge concludes on 29 December 2026.");
+      return;
+    }
     if (isKinetic) {
       alert("Digital race bibs will unlock automatically after the challenge concludes on 15 December 2026.");
       return;
@@ -329,8 +334,13 @@ export function DashboardClient() {
   const handleDownloadCert = async (reg: Registration) => {
     const slugLower = (reg.event?.slug || "").toLowerCase();
     const titleLower = (reg.event?.title || "").toLowerCase();
+    const isFarmers = slugLower.includes("farmer") || titleLower.includes("farmer");
     const isKinetic = slugLower.includes("kinetic") || titleLower.includes("kinetic");
     const isCancer = slugLower.includes("cancer") || titleLower.includes("cancer");
+    if (isFarmers) {
+      alert("Finisher certificates will unlock automatically after the challenge concludes on 29 December 2026.");
+      return;
+    }
     if (isKinetic) {
       alert("Finisher certificates will unlock automatically after the challenge concludes on 15 December 2026.");
       return;
@@ -594,12 +604,13 @@ export function DashboardClient() {
     return registrations.filter((r) => {
       const slugLower = (r.event?.slug || "").toLowerCase();
       const titleLower = (r.event?.title || "").toLowerCase();
+      const isFarmers = slugLower.includes("farmer") || titleLower.includes("farmer");
       const isKinetic = slugLower.includes("kinetic") || titleLower.includes("kinetic");
-      const isIaf = !isKinetic && (slugLower.includes("air-force") || slugLower.includes("airforce") || titleLower.includes("air force"));
-      const isCancer = !isKinetic && (slugLower.includes("cancer") || titleLower.includes("cancer"));
+      const isIaf = !isFarmers && !isKinetic && (slugLower.includes("air-force") || slugLower.includes("airforce") || titleLower.includes("air force"));
+      const isCancer = !isFarmers && !isKinetic && (slugLower.includes("cancer") || titleLower.includes("cancer"));
 
-      // Kinetic Run Challenge (10–15 Dec 2026): Upcoming challenge, strictly locked from Trophy Cabinet
-      if (isKinetic) {
+      // Upcoming Challenges (Kinetic 10-15 Dec, Farmers Day 23-29 Dec): strictly locked from Trophy Cabinet until concluded
+      if (isKinetic || isFarmers) {
         return false;
       }
 
@@ -1138,9 +1149,10 @@ export function DashboardClient() {
                 activeRegistrations.map((reg) => {
                   const slugLower = (reg.event.slug || "").toLowerCase();
                   const titleLower = (reg.event.title || "").toLowerCase();
+                  const isFarmersEvent = slugLower.includes("farmer") || titleLower.includes("farmer");
                   const isKineticEvent = slugLower.includes("kinetic") || titleLower.includes("kinetic");
-                  const isIafEvent = !isKineticEvent && (slugLower.includes("air-force") || slugLower.includes("airforce") || titleLower.includes("air force"));
-                  const isCancerEvent = !isKineticEvent && (slugLower.includes("cancer") || titleLower.includes("cancer"));
+                  const isIafEvent = !isFarmersEvent && !isKineticEvent && (slugLower.includes("air-force") || slugLower.includes("airforce") || titleLower.includes("air force"));
+                  const isCancerEvent = !isFarmersEvent && !isKineticEvent && (slugLower.includes("cancer") || titleLower.includes("cancer"));
 
                   const isPaid = reg.payment?.status === "PAID" || reg.status === "CONFIRMED";
                   const isProofSubmitted = reg.proofStatus === "SUBMITTED";
@@ -1314,11 +1326,15 @@ export function DashboardClient() {
                                 4
                               </span>
                               <span className="text-[0.65rem] sm:text-xs font-bold uppercase tracking-wider truncate">
-                                {isKineticEvent ? "Kinetic Medal" : isCancerEvent ? (isCertReady ? "E-Certificate" : "Finisher Medal") : "Rewards Kit"}
+                                {isFarmersEvent ? "Farmers Day Medal" : isKineticEvent ? "Kinetic Medal" : isCancerEvent ? (isCertReady ? "E-Certificate" : "Finisher Medal") : "Rewards Kit"}
                               </span>
                             </div>
                             <p className="mt-1 text-[0.65rem] sm:text-[0.7rem] text-slate-300 font-medium truncate">
-                              {isKineticEvent
+                              {isFarmersEvent
+                                ? isVerified
+                                  ? "Medal Verified"
+                                  : "Dispatches Post-Event (29 Dec)"
+                                : isKineticEvent
                                 ? isVerified
                                   ? "Medal Verified"
                                   : "Dispatches Post-Event (15 Dec)"

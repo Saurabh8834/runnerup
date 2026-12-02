@@ -430,7 +430,7 @@ export function LeaderboardClient({
       }>;
       if (list.length > 0) {
         const mapped = list
-          .filter((e) => !e.slug.includes("kinetic") && !e.slug.includes("krun"))
+          .filter((e) => !e.slug.includes("kinetic") && !e.slug.includes("krun") && !e.slug.includes("farmer"))
           .map((e) => ({
             id: e.id,
             slug: e.slug,

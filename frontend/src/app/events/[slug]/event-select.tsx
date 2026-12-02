@@ -50,6 +50,10 @@ export function EventSelect({ event }: { event: PublicEvent }) {
     Boolean(event.slug?.toLowerCase().includes("kinetic")) ||
     Boolean(event.name?.toLowerCase().includes("kinetic")) ||
     Boolean(pathname?.toLowerCase().includes("kinetic"));
+  const isFarmersDay =
+    Boolean(event.slug?.toLowerCase().includes("farmer")) ||
+    Boolean(event.name?.toLowerCase().includes("farmer")) ||
+    Boolean(pathname?.toLowerCase().includes("farmer"));
   const [activity, setActivity] = useState(activities[0].key);
   const distances = event.distance.split(" / ");
   const whatsappUrl = `${WHATSAPP_URL}?text=${encodeURIComponent(`Hi! I'm interested in ${event.name}. Can you help me with registration?`)}`;
@@ -176,7 +180,7 @@ export function EventSelect({ event }: { event: PublicEvent }) {
                         🏆 Top 3 Podium Award
                       </span>
                       <p className="text-[0.72rem] text-[#fbe9d0] leading-tight mt-0.5">
-                        {isKinetic
+                        {isKinetic || isFarmersDay
                           ? "Exclusive premium heavyweight hoodie awarded to the top 3 leaderboard finishers."
                           : "Exclusive athletic DRI-FIT performance T-shirt awarded to the top 3 leaderboard finishers."}
                       </p>
