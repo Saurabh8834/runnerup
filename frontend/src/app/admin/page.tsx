@@ -133,6 +133,7 @@ export default function AdminOverviewPage() {
     events: scopedEvents,
     selectedEventId,
     setSelectedEventId,
+    isFarmers,
     isKinetic,
     isCancer,
     isAirForce,
@@ -271,9 +272,74 @@ export default function AdminOverviewPage() {
         totalCount={data?.stats.registrations}
       />
 
-      {/* ── CONCEPT 2: TRIPLE OFFICIAL CHALLENGE RADAR ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {/* Card 1: Kinetic Run Virtual Challenge 2026 */}
+      {/* ── OFFICIAL CHALLENGE RADAR (SEPARATED BY EVENT) ── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* Card 1: Farmers Day Virtual Challenge 2026 */}
+        <div className={`rounded-2xl border-2 p-5 relative overflow-hidden shadow-sm transition-all ${
+          isFarmers
+            ? "border-emerald-500 bg-gradient-to-br from-emerald-500/15 via-emerald-500/5 to-transparent ring-2 ring-emerald-500/30"
+            : "border-emerald-500/40 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent"
+        }`}>
+          <div className="flex items-center justify-between">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              🌾 Live &amp; Open
+            </span>
+            <span className="text-xs font-mono text-(--muted)">23–30 Dec 2026</span>
+          </div>
+
+          <h3 className="text-base font-black text-(--foreground) mt-3 flex items-center gap-2">
+            <span>🌾</span> Farmers Day Virtual Challenge 2026
+          </h3>
+          <p className="text-xs text-(--muted) mt-0.5">Kisan Diwas · Medal + Keychain + Magnet · ₹499</p>
+
+          <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-(--line)">
+            <div>
+              <div className="text-[10px] text-(--muted) uppercase font-bold">Revenue</div>
+              <div className="text-base sm:text-lg font-black text-emerald-400 font-mono">
+                {formatInrFromPaise(
+                  data?.eventBreakdown.find((e) => e.slug.includes("farmer"))?.revenueInPaise ?? 0,
+                )}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-(--muted) uppercase font-bold">Paid Runners</div>
+              <div className="text-base sm:text-lg font-black text-(--foreground) font-mono">
+                {data?.eventBreakdown.find((e) => e.slug.includes("farmer"))?.paidCount ?? 0}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-(--muted) uppercase font-bold">Pending</div>
+              <div className="text-base sm:text-lg font-black text-amber-400 font-mono">
+                {data?.eventBreakdown.find((e) => e.slug.includes("farmer"))?.pendingCount ?? 0}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const ev = data?.allEvents.find((e) => e.slug.includes("farmer")) || scopedEvents.find((e) => e.slug.includes("farmer"));
+                if (ev) setSelectedEventId(ev.id);
+              }}
+              className={`flex-1 py-2 rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer shadow-sm transition-all ${
+                isFarmers
+                  ? "bg-emerald-400 text-slate-950 font-black"
+                  : "bg-emerald-500 hover:bg-emerald-400 text-slate-950"
+              }`}
+            >
+              {isFarmers ? "✓ Focused" : "Focus Scope →"}
+            </button>
+            <Link
+              href="/admin/farmers-day"
+              className="px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-black text-xs uppercase tracking-wider transition-all inline-flex items-center"
+            >
+              Hub
+            </Link>
+          </div>
+        </div>
+
+        {/* Card 2: Kinetic Run Virtual Challenge 2026 */}
         <div className={`rounded-2xl border-2 p-5 relative overflow-hidden shadow-sm transition-all ${
           isKinetic
             ? "border-amber-500 bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent ring-2 ring-amber-500/30"
@@ -618,7 +684,72 @@ export default function AdminOverviewPage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4">
+          {/* 0. Farmers Day Virtual Challenge 2026 */}
+          {(() => {
+            const ev = data?.eventBreakdown.find((e) => e.slug.includes("farmer"));
+            const total = ev?.paidCount ?? 0;
+            const delivered = ev?.medalsDelivered ?? 0;
+            const dispatched = ev?.medalsDispatched ?? 0;
+            const pending = ev?.medalsPending ?? total;
+
+            return (
+              <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent p-4 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-base">🌾</span>
+                      <div>
+                        <h3 className="font-bold text-sm text-(--foreground) leading-tight">Farmers Day 2026</h3>
+                        <p className="text-[0.65rem] text-emerald-400 font-mono">23–30 Dec · Active Challenge</p>
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      OPEN · LIVE
+                    </span>
+                  </div>
+
+                  <div className="mt-4">
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="text-(--muted) text-[11px] font-semibold">Fulfillment Pipeline</span>
+                      <span className="font-mono text-[11px] font-bold text-emerald-400">Accepting Entries</span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-black/40 overflow-hidden border border-white/5">
+                      <div className="h-full bg-emerald-500/40 rounded-full w-full animate-pulse" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-(--line) text-center">
+                    <div className="rounded-lg bg-black/20 p-2">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold">Claimed</div>
+                      <div className="text-base font-black text-(--foreground) font-mono mt-0.5">{total}</div>
+                    </div>
+                    <div className="rounded-lg bg-black/20 p-2">
+                      <div className="text-[10px] text-amber-400 uppercase font-bold">Dispatched</div>
+                      <div className="text-base font-black text-amber-400 font-mono mt-0.5">{dispatched}</div>
+                    </div>
+                    <div className="rounded-lg bg-black/20 p-2">
+                      <div className="text-[10px] text-emerald-400 uppercase font-bold">Delivered</div>
+                      <div className="text-base font-black text-emerald-400 font-mono mt-0.5">{delivered}</div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 text-[11px] text-(--muted) flex items-center justify-between">
+                    <span>Kit Includes:</span>
+                    <span className="font-semibold text-white">Medal + Keychain + Magnet</span>
+                  </div>
+                </div>
+
+                <Link
+                  href={ev?.eventId ? `/admin/medals?eventId=${ev.eventId}` : "/admin/farmers-day"}
+                  className="mt-4 block w-full text-center py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-bold text-xs transition-colors"
+                >
+                  Open Farmers Queue ({pending} Pending) →
+                </Link>
+              </div>
+            );
+          })()}
+
           {/* 1. Kinetic Run Virtual Challenge */}
           {(() => {
             const ev = data?.eventBreakdown.find((e) => e.slug.includes("kinetic"));

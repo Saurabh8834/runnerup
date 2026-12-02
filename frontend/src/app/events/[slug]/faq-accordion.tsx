@@ -47,7 +47,7 @@ export function EventFaq({ event }: { event?: PublicEvent }) {
     ? [
         {
           q: "When is the Farmers Day Virtual Challenge 2026?",
-          a: "The Farmers Day Virtual Challenge runs from 23–29 December 2026 (starting on National Farmers Day / Kisan Diwas). Complete your chosen distance on any day within this 7-day window.",
+          a: "The Farmers Day Virtual Challenge runs from 23–30 December 2026 (starting on National Farmers Day / Kisan Diwas). Complete your chosen distance on any day within this 8-day window.",
         },
         {
           q: "Which distances and activities are included?",
@@ -55,7 +55,7 @@ export function EventFaq({ event }: { event?: PublicEvent }) {
         },
         {
           q: "What is included in the Farmers Day Finisher Kit?",
-          a: "Every finisher receives the dual-sided 3D Solid Metal Farmers Day Medal ('Respect the Hands That Feed Us' on front, 'We Run Today For A Better Tomorrow · Live Long Farmers' on back) with the green RunnerUp™ ribbon, custom Farmers Day Keychain, collectible Fridge Magnet, personalized Digital Bib, and QR-verified E-Certificate — delivered free across India. Top 3 podium finishers also win an exclusive Premium Hoodie!",
+          a: "Every finisher receives the dual-sided 3D Solid Metal Farmers Day Medal ('Respect the Hands That Feed Us' on front, 'We Run Today For A Better Tomorrow · Live Long Farmers' on back) with the green RunnerUp™ ribbon, Custom Keychain, Collectible Fridge Magnet, personalized Digital Bib, and QR-verified E-Certificate — delivered free across India. Top 3 podium finishers also win an exclusive Premium Hoodie!",
         },
         ...defaultFaqs.slice(2),
       ]

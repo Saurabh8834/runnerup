@@ -57,9 +57,11 @@ export function AdminEventScopeBar({
     const s = (ev.slug || "").toLowerCase();
     const t = (ev.title || "").toLowerCase();
     return (
+      s.includes("farmer") ||
       s.includes("kinetic") ||
       s.includes("cancer") ||
       s.includes("air-force") ||
+      t.includes("farmer") ||
       t.includes("kinetic") ||
       t.includes("cancer") ||
       t.includes("air force")
@@ -69,6 +71,7 @@ export function AdminEventScopeBar({
   const isCombined = !selectedEventId || selectedEventId === "all";
   const activeEvent = !isCombined ? realEvents.find((e) => e.id === selectedEventId) : null;
 
+  const isFarmers = activeEvent?.slug?.includes("farmer") || activeEvent?.title?.toLowerCase()?.includes("farmer");
   const isKinetic = activeEvent?.slug?.includes("kinetic") || activeEvent?.title?.toLowerCase()?.includes("kinetic");
   const isCancer = activeEvent?.slug?.includes("cancer") || activeEvent?.title?.toLowerCase()?.includes("cancer");
   const isAirForce = activeEvent?.slug?.includes("air-force") || activeEvent?.title?.toLowerCase()?.includes("air force");
@@ -104,6 +107,7 @@ export function AdminEventScopeBar({
             {/* Primary Events Quick Tabs */}
             {realEvents.map((ev) => {
               const isSelected = selectedEventId === ev.id;
+              const evIsFarmers = ev.slug.includes("farmer") || ev.title.toLowerCase().includes("farmer");
               const evIsKinetic = ev.slug.includes("kinetic") || ev.title.toLowerCase().includes("kinetic");
               const evIsCancer = ev.slug.includes("cancer") || ev.title.toLowerCase().includes("cancer");
               const evIsAirForce = ev.slug.includes("air-force") || ev.title.toLowerCase().includes("air force");
@@ -120,7 +124,7 @@ export function AdminEventScopeBar({
                       : "border border-(--line) bg-(--panel-soft) text-(--muted) hover:border-amber-500/40 hover:text-(--foreground)"
                   }`}
                 >
-                  <span>{evIsKinetic ? "⚡" : evIsCancer ? "🎗️" : evIsAirForce ? "🇮🇳" : "🏁"}</span>
+                  <span>{evIsFarmers ? "🌾" : evIsKinetic ? "⚡" : evIsCancer ? "🎗️" : evIsAirForce ? "🇮🇳" : "🏁"}</span>
                   <span className="truncate max-w-[200px]">{ev.title}</span>
                   <span
                     className={`text-[9px] px-1.5 py-0.2 rounded-full font-extrabold uppercase ${
@@ -168,7 +172,7 @@ export function AdminEventScopeBar({
               </div>
 
               <h2 className="text-base sm:text-lg font-black text-(--foreground) flex items-center gap-2">
-                <span>{isKinetic ? "⚡" : isCancer ? "🎗️" : isAirForce ? "🇮🇳" : "🏁"}</span>
+                <span>{isFarmers ? "🌾" : isKinetic ? "⚡" : isCancer ? "🎗️" : isAirForce ? "🇮🇳" : "🏁"}</span>
                 <span>{activeEvent.title}</span>
               </h2>
 

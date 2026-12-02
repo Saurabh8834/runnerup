@@ -298,7 +298,7 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
               <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />
               <span>Limited Edition 3D Kisan Diwas Medal</span>
             </span>
-            <span className="font-mono text-amber-300 font-extrabold">23–29 Dec 2026</span>
+            <span className="font-mono text-amber-300 font-extrabold">23–30 Dec 2026</span>
           </div>
         ) : isKineticRun ? (
           <div className="mb-3 flex items-center justify-between gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[0.72rem] font-bold text-amber-300 shadow-sm">

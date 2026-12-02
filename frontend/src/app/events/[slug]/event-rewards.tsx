@@ -194,7 +194,7 @@ export function EventRewards({ event }: { event?: PublicEvent }) {
           }
           lead={
             isFarmersDay
-              ? "Every verified Farmers Day finisher (23–29 Dec) receives the medal, keychain, fridge magnet, bib & certificate — delivered free across India."
+              ? "Every verified Farmers Day finisher (23–30 Dec) receives the medal, keychain, fridge magnet, bib & certificate — delivered free across India."
               : "Every verified finisher receives a complete official kit — delivered free across India."
           }
         />

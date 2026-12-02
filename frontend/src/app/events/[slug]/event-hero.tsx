@@ -113,7 +113,7 @@ export function EventHero({ event, isPast }: { event: PublicEvent; isPast: boole
 
   // Date eyebrow text
   const eyebrowDate = isFarmersDay
-    ? (event.date ? event.date.toUpperCase() : "23–29 DECEMBER 2026")
+    ? (event.date ? event.date.toUpperCase() : "23–30 DECEMBER 2026")
     : isKineticRun
     ? (event.date ? event.date.toUpperCase() : "10–15 DECEMBER 2026")
     : isAirForce
@@ -248,7 +248,7 @@ export function EventHero({ event, isPast }: { event: PublicEvent; isPast: boole
               {isFarmersDay ? (
                 <>
                   <p className="text-zinc-200 font-semibold leading-relaxed text-sm sm:text-base">
-                    Honor India&rsquo;s farmers with every kilometre between <strong>23–29 December 2026</strong>. Run, walk, or cycle anywhere across India, celebrate the hands that feed us, and earn your limited-edition 3D sculpted Farmers Day Finisher Medal.
+                    Honor India&rsquo;s farmers with every kilometre between <strong>23–30 December 2026</strong>. Run, walk, or cycle anywhere across India, celebrate the hands that feed us, and earn your limited-edition 3D sculpted Farmers Day Finisher Medal.
                   </p>
                   <p className="text-emerald-400 font-black tracking-wide text-xs sm:text-sm uppercase">
                     Respect the Hands That Feed Us · Live Long Farmers 🌾

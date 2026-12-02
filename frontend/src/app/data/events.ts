@@ -49,12 +49,12 @@ export const IS_FARMERS_DAY_LIVE = true;
 export const farmersDayEvent: PublicEvent = {
   name: "Farmers Day Virtual Challenge 2026",
   slug: "farmers-day-virtual-challenge-2026",
-  date: "23–29 December 2026",
+  date: "23–30 December 2026",
   distance: "1.5 km / 3 km / 5 km / 10 km / 21 km",
   price: "Rs. 499",
   description:
-    "Honor India's farmers with every step. Run, walk, or cycle anywhere across India between 23–29 December during National Farmers Day week, celebrate the hands that feed us, and earn your limited-edition 3D sculpted Farmers Day Finisher Medal.",
-  highlight: "National Farmers Day Challenge · 23–29 Dec · Respect the Hands That Feed Us",
+    "Honor India's farmers with every step. Run, walk, or cycle anywhere across India between 23–30 December during National Farmers Day week, celebrate the hands that feed us, and earn your limited-edition 3D sculpted Farmers Day Finisher Medal.",
+  highlight: "National Farmers Day Challenge · 23–30 Dec · Respect the Hands That Feed Us",
   banner: "Farmers Day Virtual Challenge",
   bannerImageUrl: "/images/farmers-day-medal-front.webp",
   medalImageUrl: "/images/farmers-day-medal-front.webp",
@@ -64,7 +64,7 @@ export const farmersDayEvent: PublicEvent = {
   compareAtPrice: "Rs. 799",
   activityTypes: ["running", "walking", "cycling"],
   startsAt: "2026-12-23T00:00:00.000Z",
-  endsAt: "2026-12-29T23:59:59.000Z",
+  endsAt: "2026-12-30T23:59:59.000Z",
   benefits: [
     "Die-Cast Solid Metal Farmers Day Finisher Medal with Green RunnerUp™ Ribbon",
     "Dual-Sided Crest: 'Respect the Hands That Feed Us' & 'Live Long Farmers'",

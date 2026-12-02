@@ -42,7 +42,7 @@ export function EventCta({ event }: { event: PublicEvent }) {
               {/* VIP Eyebrow Badge */}
               <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-amber-300 mb-4 shadow-sm">
                 <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                <span>{isFarmersDay ? "🌾 Kisan Diwas Edition · 23–29 Dec 2026" : "Limited Edition Finisher Medal"}</span>
+                <span>{isFarmersDay ? "🌾 Kisan Diwas Edition · 23–30 Dec 2026" : "Limited Edition Finisher Medal"}</span>
               </div>
 
               {/* Main Headline */}
@@ -60,7 +60,7 @@ export function EventCta({ event }: { event: PublicEvent }) {
 
               <p className="mt-2 text-xs sm:text-sm text-zinc-300 max-w-lg leading-relaxed">
                 {isFarmersDay
-                  ? "Complete your 1.5 km to 21 km distance anywhere across India between 23–29 December 2026. Dual-sided 3D Farmers Day metal medal, custom keychain, collectible fridge magnet, digital bib, and QR e-certificate shipped free to your door."
+                  ? "Complete your 1.5 km to 21 km distance anywhere across India between 23–30 December 2026. Dual-sided 3D Farmers Day metal medal, custom keychain, collectible fridge magnet, digital bib, and QR e-certificate shipped free to your door."
                   : "Complete your distance anywhere across India on your own schedule. Handcrafted 3D metal medal, digital bib, and certificate shipped directly to your door."}
               </p>
 

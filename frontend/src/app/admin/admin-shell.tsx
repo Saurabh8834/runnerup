@@ -30,6 +30,7 @@ const navGroups: NavGroup[] = [
   {
     label: "Operations",
     items: [
+      { label: "Farmers Day",   href: "/admin/farmers-day",   icon: "farmers" },
       { label: "Events",        href: "/admin/events",        icon: "flag" },
       { label: "Registrations", href: "/admin/registrations", icon: "list" },
       { label: "Proofs",        href: "/admin/proofs",        icon: "check" },
@@ -88,6 +89,15 @@ function NavIcon({ name }: { name: string }) {
           <rect x="14" y="3" width="7" height="7" rx="1.5" />
           <rect x="3" y="14" width="7" height="7" rx="1.5" />
           <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+      );
+    case "farmers":
+      return (
+        <svg {...common}>
+          <path d="M12 22V8" />
+          <path d="M12 8c-3.5 0-6-2.2-6-5 3.5 0 6 2.2 6 5Z" />
+          <path d="M12 12c3.5 0 6-2.2 6-5-3.5 0-6 2.2-6 5Z" />
+          <path d="M12 16c-3.5 0-6-2.2-6-5 3.5 0 6 2.2 6 5Z" />
         </svg>
       );
     case "flag":
@@ -709,8 +719,9 @@ function SidebarNav({
   onNavClick?: () => void;
   onSignOut?: () => void;
 }) {
-  const { events, selectedEventId, setSelectedEventId, isKinetic, isCancer, isAirForce, isCombined } = useAdminEventScope();
+  const { events, selectedEventId, setSelectedEventId, isFarmers, isKinetic, isCancer, isAirForce, isCombined } = useAdminEventScope();
 
+  const farmersEvent = events.find((e) => e.slug.includes("farmer") || e.title.toLowerCase().includes("farmer"));
   const kineticEvent = events.find((e) => e.slug.includes("kinetic") || e.title.toLowerCase().includes("kinetic"));
   const cancerEvent = events.find((e) => e.slug.includes("cancer") || e.title.toLowerCase().includes("cancer"));
   const iafEvent = events.find((e) => e.slug.includes("air-force") || e.title.toLowerCase().includes("air force"));
@@ -737,11 +748,39 @@ function SidebarNav({
             <span>Event Scope</span>
           </span>
           <span className="text-[0.6rem] font-mono font-bold px-1.5 py-0.5 rounded border bg-black/40 border-white/10 text-[var(--foreground)]">
-            {isCombined ? "ALL" : isKinetic ? "KINETIC" : isCancer ? "CANCER" : "IAF"}
+            {isCombined ? "ALL" : isFarmers ? "FARMERS" : isKinetic ? "KINETIC" : isCancer ? "CANCER" : "IAF"}
           </span>
         </div>
 
         <div className="space-y-1">
+          {/* Farmers Day Virtual Challenge 2026 */}
+          <button
+            type="button"
+            onClick={() => {
+              if (farmersEvent) {
+                setSelectedEventId(farmersEvent.id);
+              } else {
+                setSelectedEventId("farmers-day-virtual-challenge-2026");
+              }
+            }}
+            className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs transition-all flex items-center justify-between cursor-pointer ${
+              isFarmers
+                ? "bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-bold shadow-xs"
+                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-white/5"
+            }`}
+          >
+            <div className="flex items-center gap-2 truncate">
+              <span className="text-sm">🌾</span>
+              <div className="min-w-0">
+                <p className="truncate font-bold leading-tight text-white">Farmers Day</p>
+                <p className="text-[0.62rem] text-emerald-400/90 font-mono">23–30 Dec · Live</p>
+              </div>
+            </div>
+            <span className="text-[0.6rem] font-black uppercase tracking-wider bg-emerald-500/25 text-emerald-300 px-1.5 py-0.5 rounded shrink-0 border border-emerald-500/30">
+              OPEN
+            </span>
+          </button>
+
           {/* Kinetic Run Virtual Challenge 2026 */}
           <button
             type="button"

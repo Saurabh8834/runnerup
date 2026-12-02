@@ -71,14 +71,14 @@ function buildPrizeItems(
   const isFarmers = typeof opts === "object" ? Boolean(opts?.isFarmers) : false;
   const items: PrizeItem[] = [];
 
-  // Certificate logic: For ongoing/upcoming challenges (Kinetic 10-15 Dec, Farmers Day 23-29 Dec), certificate unlocks post-event after audit
+  // Certificate logic: For ongoing/upcoming challenges (Kinetic 10-15 Dec, Farmers Day 23-30 Dec), certificate unlocks post-event after audit
   if (isKinetic || isFarmers) {
     items.push({
       type: "certificate",
       name: "E-Certificate",
       icon: "certificate",
       status: "processing",
-      statusLabel: isFarmers ? "Unlocks 29 Dec" : "Unlocks 15 Dec",
+      statusLabel: isFarmers ? "Unlocks 30 Dec" : "Unlocks 15 Dec",
       action: null,
     });
   } else if (isCancer) {
@@ -136,7 +136,7 @@ function buildPrizeItems(
         name: isFarmers ? "Farmers Day Finisher Medal" : "Kinetic Finisher Medal",
         icon: "medal",
         status: "processing",
-        statusLabel: isFarmers ? "Dispatches Post-Event (29 Dec)" : "Dispatches Post-Event (15 Dec)",
+        statusLabel: isFarmers ? "Dispatches Post-Event (30 Dec)" : "Dispatches Post-Event (15 Dec)",
         tracking: null,
         action: null,
       });

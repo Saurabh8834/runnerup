@@ -57,7 +57,7 @@ export function resolveEventMeta(event?: {
   // Format dates dynamically from database or lock to canonical event dates
   let eventDates = "";
   if (eventKind === "farmers") {
-    eventDates = "23–29 December 2026";
+    eventDates = "23–30 December 2026";
   } else if (eventKind === "kinetic") {
     eventDates = "10–15 December 2026";
   } else if (eventKind === "cancer") {
@@ -164,7 +164,7 @@ export function buildConfirmationHtml(payload: RegistrationEmailPayload) {
           ? (payload.eventTitle || "Indian Air Force Day Virtual Challenge 2026")
           : (payload.eventTitle || "Runner Up Virtual Challenge");
   const eventDates = isFarmersDay
-    ? "23–29 December 2026"
+    ? "23–30 December 2026"
     : isKinetic
       ? (payload.eventDates || "10–15 December 2026")
       : isCancerEvent
@@ -204,7 +204,7 @@ export function buildConfirmationHtml(payload: RegistrationEmailPayload) {
          Congratulations! 🎉 Your payment has been received successfully, and your registration for the <strong>${eventTitle}</strong> is confirmed! 🏅🌾
        </p>
        <p style="margin:0;font-size:13.5px;color:#14532d;line-height:1.6;">
-         Honor India's farmers with every step! Run, walk, or cycle between <strong>23–29 December 2026</strong> to celebrate the hands that feed us and claim your exclusive 3D Sculpted Farmers Day Finisher Medal.
+         Honor India's farmers with every step! Run, walk, or cycle between <strong>23–30 December 2026</strong> to celebrate the hands that feed us and claim your exclusive 3D Sculpted Farmers Day Finisher Medal.
        </p>`
     : isKinetic
     ? `<p style="margin:0 0 8px;font-size:15px;color:#c2410c;font-weight:700;line-height:1.5;">
@@ -235,7 +235,7 @@ export function buildConfirmationHtml(payload: RegistrationEmailPayload) {
            </p>`;
 
   const rewardPara = isFarmersDay
-    ? "Once the event concludes (29 Dec) and your activity proof is verified, your exclusive dual-sided 3D Sculpted Farmers Day Finisher Medal ('Respect the Hands That Feed Us' & 'Live Long Farmers') with green satin ribbon, Custom Keepsake Keychain, Collectible Fridge Magnet, and official QR e-certificate will be delivered directly to your doorstep with free pan-India courier. Top 3 podium finishers also win an exclusive Premium RunnerUp Hoodie!"
+    ? "Once the event concludes (30 Dec) and your activity proof is verified, your exclusive dual-sided 3D Sculpted Farmers Day Finisher Medal ('Respect the Hands That Feed Us' & 'Live Long Farmers') with green satin ribbon, Custom Keepsake Keychain, Collectible Fridge Magnet, and official QR e-certificate will be delivered directly to your doorstep with free pan-India courier. Top 3 podium finishers also win an exclusive Premium RunnerUp Hoodie!"
     : isKinetic
       ? "Once the event concludes (15 Dec) and your activity proof is verified, your exclusive 3D sculpted Kinetic Finisher Medal with premium strap will be delivered directly to your doorstep with free pan-India courier."
       : isCancerEvent

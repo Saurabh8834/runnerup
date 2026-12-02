@@ -1244,7 +1244,7 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
   const isFarmersEvent = event.slug.includes("farmer");
 
   if (isKineticEvent || isFarmersEvent) {
-    // Upcoming official events (Kinetic 10-15 Dec, Farmers Day 23-29 Dec):
+    // Upcoming official events (Kinetic 10-15 Dec, Farmers Day 23-30 Dec):
     // The verified leaderboard is strictly closed / empty until the race concludes and proofs are audited!
     rankedLeaderboard = [];
     const rosterList = allParticipants.length > 0 ? allParticipants : [];

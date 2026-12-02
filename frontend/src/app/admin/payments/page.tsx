@@ -51,6 +51,8 @@ export default function AdminPaymentsPage() {
     selectedEventId,
     setSelectedEventId,
     selectedEvent,
+    isFarmers,
+    isKinetic,
     isCancer,
     isAirForce,
     isCombined,
@@ -223,7 +225,7 @@ export default function AdminPaymentsPage() {
     <div className="admin-stack">
       <AdminPageHeader
         kicker="Finance"
-        title={isCancer ? "Payments · National Cancer Awareness Day 2026" : isAirForce ? "Payments · Indian Air Force Day 2026" : "Payments · Combined Scope"}
+        title={isFarmers ? "Payments · Farmers Day Virtual Challenge 2026" : isKinetic ? "Payments · Kinetic Run Virtual Challenge 2026" : isCancer ? "Payments · National Cancer Awareness Day 2026" : isAirForce ? "Payments · Indian Air Force Day 2026" : "Payments · Combined Scope"}
         description={`${meta.total} records · ${meta.paidCount} Paid (🟢) · ${Math.max(0, meta.total - meta.paidCount)} Unpaid (🔴) · Total Revenue ${formatInrFromPaise(meta.paidRevenueInPaise)}`}
         actions={
           <div className="flex items-center gap-2">

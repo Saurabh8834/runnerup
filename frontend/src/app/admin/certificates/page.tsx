@@ -308,6 +308,8 @@ export default function AdminCertificatesPage() {
     events,
     selectedEventId,
     setSelectedEventId,
+    isFarmers,
+    isKinetic,
     isCancer,
     isAirForce,
     isCombined,
@@ -456,7 +458,7 @@ export default function AdminCertificatesPage() {
       <div className="admin-stack">
         <AdminPageHeader
           kicker="Fulfillment"
-          title={isCancer ? "Certificates · National Cancer Awareness Day 2026" : isAirForce ? "Certificates · Indian Air Force Day 2026" : "Certificates · Combined Scope"}
+          title={isFarmers ? "Certificates · Farmers Day Virtual Challenge 2026" : isKinetic ? "Certificates · Kinetic Run Virtual Challenge 2026" : isCancer ? "Certificates · National Cancer Awareness Day 2026" : isAirForce ? "Certificates · Indian Air Force Day 2026" : "Certificates · Combined Scope"}
           description="Send finisher certificates to runners. Certificates are created automatically when you approve a GPS proof."
         />
 

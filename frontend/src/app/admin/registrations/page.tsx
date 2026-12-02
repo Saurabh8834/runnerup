@@ -108,6 +108,8 @@ export default function AdminRegistrationsPage() {
     selectedEventId,
     setSelectedEventId,
     selectedEvent,
+    isFarmers,
+    isKinetic,
     isCancer,
     isAirForce,
     isCombined,
@@ -274,7 +276,7 @@ export default function AdminRegistrationsPage() {
     <div className="admin-stack">
       <AdminPageHeader
         kicker="Operations"
-        title={isCancer ? "Registrations · National Cancer Awareness Day 2026" : isAirForce ? "Registrations · Indian Air Force Day 2026" : "Registrations · Combined Scope"}
+        title={isFarmers ? "Registrations · Farmers Day Virtual Challenge 2026" : isKinetic ? "Registrations · Kinetic Run Virtual Challenge 2026" : isCancer ? "Registrations · National Cancer Awareness Day 2026" : isAirForce ? "Registrations · Indian Air Force Day 2026" : "Registrations · Combined Scope"}
         description={`${meta.total} total · ${meta.paidCount} Paid (🟢) · ${meta.unpaidCount} Unpaid (🔴)`}
         actions={
           <button

@@ -72,7 +72,7 @@ export default function DigitalBibPage() {
   // IAF: Concluded race -> Unlocked.
   const isLocked = (isKinetic || isFarmersDay) && !isAdminDemo;
   const unlockDateStr = isFarmersDay
-    ? "29 December 2026"
+    ? "30 December 2026"
     : isKinetic
       ? "15 December 2026"
       : "Official Release Announcement";

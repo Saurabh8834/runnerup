@@ -298,7 +298,7 @@ export function DashboardClient() {
     const isKinetic = slugLower.includes("kinetic") || titleLower.includes("kinetic");
     const isCancer = slugLower.includes("cancer") || titleLower.includes("cancer");
     if (isFarmers) {
-      alert("Digital race bibs will unlock automatically after the challenge concludes on 29 December 2026.");
+      alert("Digital race bibs will unlock automatically after the challenge concludes on 30 December 2026.");
       return;
     }
     if (isKinetic) {
@@ -338,7 +338,7 @@ export function DashboardClient() {
     const isKinetic = slugLower.includes("kinetic") || titleLower.includes("kinetic");
     const isCancer = slugLower.includes("cancer") || titleLower.includes("cancer");
     if (isFarmers) {
-      alert("Finisher certificates will unlock automatically after the challenge concludes on 29 December 2026.");
+      alert("Finisher certificates will unlock automatically after the challenge concludes on 30 December 2026.");
       return;
     }
     if (isKinetic) {
@@ -609,7 +609,7 @@ export function DashboardClient() {
       const isIaf = !isFarmers && !isKinetic && (slugLower.includes("air-force") || slugLower.includes("airforce") || titleLower.includes("air force"));
       const isCancer = !isFarmers && !isKinetic && (slugLower.includes("cancer") || titleLower.includes("cancer"));
 
-      // Upcoming Challenges (Kinetic 10-15 Dec, Farmers Day 23-29 Dec): strictly locked from Trophy Cabinet until concluded
+      // Upcoming Challenges (Kinetic 10-15 Dec, Farmers Day 23-30 Dec): strictly locked from Trophy Cabinet until concluded
       if (isKinetic || isFarmers) {
         return false;
       }
@@ -1333,7 +1333,7 @@ export function DashboardClient() {
                               {isFarmersEvent
                                 ? isVerified
                                   ? "Medal Verified"
-                                  : "Dispatches Post-Event (29 Dec)"
+                                  : "Dispatches Post-Event (30 Dec)"
                                 : isKineticEvent
                                 ? isVerified
                                   ? "Medal Verified"

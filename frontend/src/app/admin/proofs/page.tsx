@@ -499,6 +499,8 @@ export default function AdminProofsPage() {
     selectedEventId,
     setSelectedEventId,
     selectedEvent,
+    isFarmers,
+    isKinetic,
     isCancer,
     isAirForce,
     isCombined,
@@ -731,7 +733,7 @@ export default function AdminProofsPage() {
       <div className="admin-stack">
         <AdminPageHeader
           kicker="Operations"
-          title={isCancer ? "Proof Queue · National Cancer Awareness Day 2026" : isAirForce ? "Proof Queue · Indian Air Force Day 2026" : "Proof Queue & Verification"}
+          title={isFarmers ? "Proof Queue · Farmers Day Virtual Challenge 2026" : isKinetic ? "Proof Queue · Kinetic Run Virtual Challenge 2026" : isCancer ? "Proof Queue · National Cancer Awareness Day 2026" : isAirForce ? "Proof Queue · Indian Air Force Day 2026" : "Proof Queue & Verification"}
           description={`${counts.total} paid runners · 100% eligible · Real-Time Download Telemetry Active 🟢`}
           actions={
             <button

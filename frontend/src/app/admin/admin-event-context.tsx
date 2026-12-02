@@ -20,6 +20,7 @@ interface AdminEventContextValue {
   selectedEventId: string;
   setSelectedEventId: (id: string) => void;
   selectedEvent: EventScopeItem | null;
+  isFarmers: boolean;
   isKinetic: boolean;
   isCancer: boolean;
   isAirForce: boolean;
@@ -31,6 +32,15 @@ interface AdminEventContextValue {
 const STORAGE_KEY = "ru_admin_active_event_id";
 
 export const DEFAULT_REAL_EVENTS: EventScopeItem[] = [
+  {
+    id: "cmx6gzakb0000dhdsih6eowz9",
+    title: "Farmers Day Virtual Challenge 2026",
+    slug: "farmers-day-virtual-challenge-2026",
+    status: "OPEN",
+    startsAt: "2026-12-23T00:00:00.000Z",
+    endsAt: "2026-12-30T23:59:59.000Z",
+    proofClosesAt: "2027-01-01T23:59:59.000Z",
+  },
   {
     id: "cmwh12lp60000dhrgnrnkiqfp",
     title: "Kinetic Run Virtual Challenge 2026",
@@ -98,20 +108,22 @@ export function AdminEventProvider({ children }: { children: React.ReactNode }) 
         token
       );
       const rawList = res.data || [];
-      // Filter strictly to the 3 real official challenges (dummy seeded events permanently excluded)
+      // Filter strictly to the 4 real official challenges (dummy seeded events permanently excluded)
       const filtered = rawList.filter((ev) => {
         const s = (ev.slug || "").toLowerCase();
         const t = (ev.title || "").toLowerCase();
         return (
+          s.includes("farmer") ||
           s.includes("kinetic") ||
           s.includes("cancer") ||
           s.includes("air-force") ||
+          t.includes("farmer") ||
           t.includes("kinetic") ||
           t.includes("cancer") ||
           t.includes("air force")
         );
       });
-      // Merge with DEFAULT_REAL_EVENTS so all 3 official events (Kinetic, Cancer, IAF) are ALWAYS present
+      // Merge with DEFAULT_REAL_EVENTS so all official events are ALWAYS present
       const map = new Map<string, EventScopeItem>();
       DEFAULT_REAL_EVENTS.forEach((e) => map.set(e.slug, e));
       filtered.forEach((e) => map.set(e.slug, e));
@@ -138,6 +150,16 @@ export function AdminEventProvider({ children }: { children: React.ReactNode }) 
       ) || null
     );
   }, [events, selectedEventId]);
+
+  const isFarmers = useMemo(() => {
+    if (!selectedEventId || selectedEventId === "all") return false;
+    if (selectedEvent) {
+      const s = (selectedEvent.slug || "").toLowerCase();
+      const t = (selectedEvent.title || "").toLowerCase();
+      return s.includes("farmer") || t.includes("farmer");
+    }
+    return selectedEventId.toLowerCase().includes("farmer");
+  }, [selectedEvent, selectedEventId]);
 
   const isKinetic = useMemo(() => {
     if (!selectedEventId || selectedEventId === "all") return false;
@@ -180,6 +202,7 @@ export function AdminEventProvider({ children }: { children: React.ReactNode }) 
       selectedEventId,
       setSelectedEventId,
       selectedEvent,
+      isFarmers,
       isKinetic,
       isCancer,
       isAirForce,
@@ -187,7 +210,7 @@ export function AdminEventProvider({ children }: { children: React.ReactNode }) 
       loading,
       refreshEvents: loadEvents,
     }),
-    [events, selectedEventId, selectedEvent, isKinetic, isCancer, isAirForce, isCombined, loading]
+    [events, selectedEventId, selectedEvent, isFarmers, isKinetic, isCancer, isAirForce, isCombined, loading]
   );
 
   return (

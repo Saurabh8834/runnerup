@@ -79,7 +79,7 @@ export async function verifyCertificate(request: Request, response: Response) {
     if (isTargetFarmers) {
       throw new ApiError(
         403,
-        "Certificate locked. The Farmers Day Virtual Challenge takes place on 23–29 December 2026. Official verified finisher certificates unlock automatically after the challenge concludes on 29 December.",
+        "Certificate locked. The Farmers Day Virtual Challenge takes place on 23–30 December 2026. Official verified finisher certificates unlock automatically after the challenge concludes on 30 December.",
       );
     }
 
@@ -104,7 +104,7 @@ export async function verifyCertificate(request: Request, response: Response) {
         : "CERT-IAF26";
     const certNum = `${prefix}-${cleanBibNum}`;
     const issuedDate = evSlug.includes("farmer")
-      ? new Date("2026-12-29T18:00:00.000Z")
+      ? new Date("2026-12-30T18:00:00.000Z")
       : evSlug.includes("cancer")
         ? new Date("2026-11-17T18:00:00.000Z")
         : new Date("2026-10-31T06:30:00.000Z");
