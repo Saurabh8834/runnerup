@@ -264,7 +264,7 @@ export default function AdminUsersPage() {
         }
       />
 
-      <div className="admin-toolbar">
+      <div className="admin-toolbar is-four">
         <input
           className="input"
           onChange={(e) => setSearchInput(e.target.value)}

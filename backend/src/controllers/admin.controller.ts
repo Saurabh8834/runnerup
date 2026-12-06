@@ -404,69 +404,124 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
 
   const [
     allEventsList,
-    totalEventsCount,
-    openEventsCount,
     totalUsersCount,
     pendingProofsCount,
     certificatesCount,
-    medalsPendingCount,
-    medalsDispatchedCount,
-    medalsDeliveredCount,
-    filteredRegs,
-    filteredPayments,
+    regStatusCounts,
+    paymentAgg,
+    medalStatsRaw,
+    eventBreakdownRaw,
     recentRegs,
     recentPayments,
     trendPayments,
     trendRegs,
   ] = await Promise.all([
-    // Real official challenges only (dummy seeded events permanently excluded)
+    // Real official challenges only (metadata only, no nested registrations)
     prisma.event.findMany({
       where: { slug: { in: REAL_EVENT_SLUGS } },
       orderBy: { createdAt: "desc" },
-      include: {
-        registrations: {
-          where: sinceDate ? { registeredAt: { gte: sinceDate } } : undefined,
-          include: {
-            payment: true,
-            medalDelivery: true,
-          },
-        },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        status: true,
+        startsAt: true,
+        endsAt: true,
+        proofClosesAt: true,
+        priceInPaise: true,
       },
     }),
-    prisma.event.count({ where: { slug: { in: REAL_EVENT_SLUGS } } }),
-    prisma.event.count({ where: { slug: { in: REAL_EVENT_SLUGS }, status: "OPEN" } }),
     prisma.user.count(),
     prisma.registration.count({ where: { proofStatus: "SUBMITTED", ...realEventScope } }),
     prisma.certificate.count({ where: realCertScope }),
-    prisma.registration.count({
-      where: {
-        status: { in: ["CONFIRMED", "COMPLETED"] },
-        OR: [{ medalDelivery: null }, { medalDelivery: { status: "PENDING" } }],
-        ...realEventScope,
-      },
-    }),
-    prisma.registration.count({
-      where: {
-        status: { in: ["CONFIRMED", "COMPLETED"] },
-        medalDelivery: { status: "DISPATCHED" },
-        ...realEventScope,
-      },
-    }),
-    prisma.registration.count({
-      where: {
-        status: { in: ["CONFIRMED", "COMPLETED"] },
-        medalDelivery: { status: "DELIVERED" },
-        ...realEventScope,
-      },
-    }),
-    prisma.registration.findMany({
+    prisma.registration.groupBy({
+      by: ["status"],
       where: regWhere,
-      select: { id: true, status: true, eventId: true },
+      _count: { _all: true },
     }),
-    prisma.payment.findMany({
+    prisma.payment.aggregate({
       where: paymentWhere,
-      select: { id: true, amountInPaise: true, createdAt: true, paidAt: true, registrationId: true },
+      _count: { _all: true },
+      _sum: { amountInPaise: true },
     }),
+    prisma.$queryRaw<
+      Array<{
+        medals_pending: number;
+        medals_dispatched: number;
+        medals_delivered: number;
+      }>
+    >(
+      eventFilter
+        ? Prisma.sql`
+            SELECT
+              COUNT(*) FILTER (WHERE md.id IS NULL OR md.status::text = 'PENDING')::int AS medals_pending,
+              COUNT(*) FILTER (WHERE md.status::text = 'DISPATCHED')::int AS medals_dispatched,
+              COUNT(*) FILTER (WHERE md.status::text = 'DELIVERED')::int AS medals_delivered
+            FROM "Registration" r
+            LEFT JOIN "MedalDelivery" md ON md."registrationId" = r.id
+            WHERE r."eventId" = ${eventFilter}
+              AND r.status::text IN ('CONFIRMED', 'COMPLETED')
+          `
+        : Prisma.sql`
+            SELECT
+              COUNT(*) FILTER (WHERE md.id IS NULL OR md.status::text = 'PENDING')::int AS medals_pending,
+              COUNT(*) FILTER (WHERE md.status::text = 'DISPATCHED')::int AS medals_dispatched,
+              COUNT(*) FILTER (WHERE md.status::text = 'DELIVERED')::int AS medals_delivered
+            FROM "Registration" r
+            INNER JOIN "Event" e ON e.id = r."eventId"
+            LEFT JOIN "MedalDelivery" md ON md."registrationId" = r.id
+            WHERE e.slug = ANY(${REAL_EVENT_SLUGS})
+              AND r.status::text IN ('CONFIRMED', 'COMPLETED')
+          `,
+    ),
+    prisma.$queryRaw<
+      Array<{
+        event_id: string;
+        total_regs: number;
+        paid_count: number;
+        pending_count: number;
+        revenue_paise: bigint | number;
+        medals_delivered: number;
+        medals_dispatched: number;
+        medals_pending: number;
+      }>
+    >(
+      sinceDate
+        ? Prisma.sql`
+            SELECT
+              e.id AS event_id,
+              COUNT(r.id)::int AS total_regs,
+              COUNT(r.id) FILTER (WHERE p.status::text = 'PAID' OR r.status::text IN ('CONFIRMED', 'COMPLETED'))::int AS paid_count,
+              COUNT(r.id) FILTER (WHERE r.status::text = 'PENDING_PAYMENT')::int AS pending_count,
+              COALESCE(SUM(CASE WHEN p.status::text = 'PAID' THEN p."amountInPaise" ELSE 0 END), 0)::bigint AS revenue_paise,
+              COUNT(r.id) FILTER (WHERE (p.status::text = 'PAID' OR r.status::text IN ('CONFIRMED', 'COMPLETED')) AND md.status::text = 'DELIVERED')::int AS medals_delivered,
+              COUNT(r.id) FILTER (WHERE (p.status::text = 'PAID' OR r.status::text IN ('CONFIRMED', 'COMPLETED')) AND md.status::text = 'DISPATCHED')::int AS medals_dispatched,
+              COUNT(r.id) FILTER (WHERE (p.status::text = 'PAID' OR r.status::text IN ('CONFIRMED', 'COMPLETED')) AND (md.id IS NULL OR md.status::text = 'PENDING'))::int AS medals_pending
+            FROM "Event" e
+            LEFT JOIN "Registration" r ON r."eventId" = e.id AND r."registeredAt" >= ${sinceDate}
+            LEFT JOIN "Payment" p ON p."registrationId" = r.id
+            LEFT JOIN "MedalDelivery" md ON md."registrationId" = r.id
+            WHERE e.slug = ANY(${REAL_EVENT_SLUGS})
+            GROUP BY e.id
+          `
+        : Prisma.sql`
+            SELECT
+              e.id AS event_id,
+              COUNT(r.id)::int AS total_regs,
+              COUNT(r.id) FILTER (WHERE p.status::text = 'PAID' OR r.status::text IN ('CONFIRMED', 'COMPLETED'))::int AS paid_count,
+              COUNT(r.id) FILTER (WHERE r.status::text = 'PENDING_PAYMENT')::int AS pending_count,
+              COALESCE(SUM(CASE WHEN p.status::text = 'PAID' THEN p."amountInPaise" ELSE 0 END), 0)::bigint AS revenue_paise,
+              COUNT(r.id) FILTER (WHERE (p.status::text = 'PAID' OR r.status::text IN ('CONFIRMED', 'COMPLETED')) AND md.status::text = 'DELIVERED')::int AS medals_delivered,
+              COUNT(r.id) FILTER (WHERE (p.status::text = 'PAID' OR r.status::text IN ('CONFIRMED', 'COMPLETED')) AND md.status::text = 'DISPATCHED')::int AS medals_dispatched,
+              COUNT(r.id) FILTER (WHERE (p.status::text = 'PAID' OR r.status::text IN ('CONFIRMED', 'COMPLETED')) AND (md.id IS NULL OR md.status::text = 'PENDING'))::int AS medals_pending
+            FROM "Event" e
+            LEFT JOIN "Registration" r ON r."eventId" = e.id
+            LEFT JOIN "Payment" p ON p."registrationId" = r.id
+            LEFT JOIN "MedalDelivery" md ON md."registrationId" = r.id
+            WHERE e.slug = ANY(${REAL_EVENT_SLUGS})
+            GROUP BY e.id
+          `,
+    ),
     prisma.registration.findMany({
       where: regWhere,
       take: 10,
@@ -509,32 +564,42 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
     }),
   ]);
 
+  const totalEventsCount = allEventsList.length;
+  const openEventsCount = allEventsList.filter((e) => e.status === "OPEN").length;
+  const medalsPendingCount = Number(medalStatsRaw[0]?.medals_pending ?? 0);
+  const medalsDispatchedCount = Number(medalStatsRaw[0]?.medals_dispatched ?? 0);
+  const medalsDeliveredCount = Number(medalStatsRaw[0]?.medals_delivered ?? 0);
+
   // Overall calculations for the active scope
-  const totalRevenueInPaise = filteredPayments.reduce((acc, p) => acc + p.amountInPaise, 0);
-  const totalRegistrations = filteredRegs.length;
-  const confirmedRegs = filteredRegs.filter((r) => r.status === "CONFIRMED" || r.status === "COMPLETED").length;
-  const pendingPaymentRegs = filteredRegs.filter((r) => r.status === "PENDING_PAYMENT").length;
-  const paidCount = filteredPayments.length;
+  const totalRevenueInPaise = Number(paymentAgg._sum.amountInPaise ?? 0);
+  const totalRegistrations = regStatusCounts.reduce((acc, row) => acc + row._count._all, 0);
+  const confirmedRegs = regStatusCounts
+    .filter((row) => row.status === "CONFIRMED" || row.status === "COMPLETED")
+    .reduce((acc, row) => acc + row._count._all, 0);
+  const pendingPaymentRegs = regStatusCounts
+    .filter((row) => row.status === "PENDING_PAYMENT")
+    .reduce((acc, row) => acc + row._count._all, 0);
+  const paidCount = paymentAgg._count._all;
   const avgOrderValuePaise = paidCount > 0 ? Math.round(totalRevenueInPaise / paidCount) : 0;
   const conversionRate = totalRegistrations > 0 ? Math.round((confirmedRegs / totalRegistrations) * 100) : 0;
 
+  const breakdownByEventId = new Map(eventBreakdownRaw.map((row) => [row.event_id, row]));
+
   // Per-Event Breakdown
   const eventBreakdown = allEventsList.map((ev) => {
-    const regs = ev.registrations;
-    const paidRegs = regs.filter((r) => r.payment?.status === "PAID" || r.status === "CONFIRMED");
-    const pendingRegs = regs.filter((r) => r.status === "PENDING_PAYMENT");
-    const eventRevenuePaise = regs.reduce((sum, r) => {
-      if (r.payment && r.payment.status === "PAID") return sum + r.payment.amountInPaise;
-      return sum;
-    }, 0);
+    const row = breakdownByEventId.get(ev.id);
+    const totalRegs = Number(row?.total_regs ?? 0);
+    const evPaidCount = Number(row?.paid_count ?? 0);
+    const evPendingCount = Number(row?.pending_count ?? 0);
+    const eventRevenuePaise = Number(row?.revenue_paise ?? 0);
 
-    const eventConvRate = regs.length > 0 ? Math.round((paidRegs.length / regs.length) * 100) : 0;
+    const eventConvRate = totalRegs > 0 ? Math.round((evPaidCount / totalRegs) * 100) : 0;
     const sharePercent = totalRevenueInPaise > 0 ? Math.round((eventRevenuePaise / totalRevenueInPaise) * 100) : 0;
 
-    const medalsDelivered = paidRegs.filter((r) => r.medalDelivery?.status === "DELIVERED").length;
-    const medalsDispatched = paidRegs.filter((r) => r.medalDelivery?.status === "DISPATCHED").length;
-    const medalsPending = paidRegs.filter((r) => !r.medalDelivery || r.medalDelivery.status === "PENDING").length;
-    const totalMedals = paidRegs.length;
+    const medalsDelivered = Number(row?.medals_delivered ?? 0);
+    const medalsDispatched = Number(row?.medals_dispatched ?? 0);
+    const medalsPending = Number(row?.medals_pending ?? 0);
+    const totalMedals = evPaidCount;
     const deliveryRate = totalMedals > 0 ? Math.round(((medalsDelivered + medalsDispatched) / totalMedals) * 100) : 0;
     const deliveredPercent = totalMedals > 0 ? Math.round((medalsDelivered / totalMedals) * 100) : 0;
 
@@ -544,9 +609,9 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
       title: ev.title,
       status: ev.status,
       priceInPaise: ev.priceInPaise,
-      totalRegistrations: regs.length,
-      paidCount: paidRegs.length,
-      pendingCount: pendingRegs.length,
+      totalRegistrations: totalRegs,
+      paidCount: evPaidCount,
+      pendingCount: evPendingCount,
       revenueInPaise: eventRevenuePaise,
       revenueInr: Math.round(eventRevenuePaise / 100),
       conversionRate: eventConvRate,
@@ -641,7 +706,7 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
     },
   };
 
-  overviewCache.set(cacheKey, { data: payload, expiresAt: Date.now() + 20_000 });
+  overviewCache.set(cacheKey, { data: payload, expiresAt: Date.now() + 30_000 });
   response.json(payload);
 }
 
@@ -742,6 +807,8 @@ export async function adminCreateEvent(request: AuthenticatedRequest, response: 
     },
   });
 
+  invalidateAdminOverviewCache();
+
   await writeAdminAudit(request, {
     action: "event.create",
     entityType: "Event",
@@ -769,6 +836,8 @@ export async function adminUpdateEvent(request: AuthenticatedRequest, response: 
   }
 
   const event = await prisma.event.update({ where: { id }, data });
+
+  invalidateAdminOverviewCache();
 
   await writeAdminAudit(request, {
     action: "event.update",
@@ -807,6 +876,8 @@ export async function adminDeleteEvent(request: AuthenticatedRequest, response: 
     }
     await tx.event.delete({ where: { id } });
   });
+
+  invalidateAdminOverviewCache();
 
   await writeAdminAudit(request, {
     action: "event.delete",
@@ -880,13 +951,19 @@ export async function adminListRegistrations(request: AuthenticatedRequest, resp
       orderBy: { registeredAt: "desc" },
       skip,
       take: pageSize,
-      include: {
+      select: {
+        id: true,
+        bibNumber: true,
+        distance: true,
+        activityType: true,
+        status: true,
+        proofStatus: true,
+        registeredAt: true,
+        shippingCity: true,
+        shippingState: true,
         user: { select: { id: true, name: true, email: true, phone: true, clerkId: true } },
         event: { select: { id: true, title: true, slug: true, priceInPaise: true } },
-        payment: true,
-        proofUpload: true,
-        certificate: true,
-        medalDelivery: true,
+        payment: { select: { status: true, amountInPaise: true, paidAt: true } },
       },
     }),
   ]);
@@ -959,6 +1036,8 @@ export async function adminUpdateRegistration(request: AuthenticatedRequest, res
       medalDelivery: true,
     },
   });
+
+  invalidateAdminOverviewCache();
 
   await writeAdminAudit(request, {
     action: "registration.update",
@@ -1050,6 +1129,8 @@ export async function adminMarkRegistrationPaid(
     })
     .catch(() => null);
 
+  invalidateAdminOverviewCache();
+
   await writeAdminAudit(request, {
     action: "registration.mark_paid",
     entityType: "Registration",
@@ -1086,6 +1167,8 @@ export async function adminDeleteRegistration(
     await tx.payment.deleteMany({ where: { registrationId: reg.id } });
     await tx.registration.delete({ where: { id: reg.id } });
   });
+
+  invalidateAdminOverviewCache();
 
   await writeAdminAudit(request, {
     action: "registration.delete",
@@ -1409,7 +1492,7 @@ export async function adminListPayments(request: AuthenticatedRequest, response:
       : {}),
   };
 
-  const [total, items, eventPaidStats, allEvents] = await Promise.all([
+  const [total, items, eventPaidStats] = await Promise.all([
     prisma.payment.count({ where }),
     prisma.payment.findMany({
       where,
@@ -1435,20 +1518,6 @@ export async function adminListPayments(request: AuthenticatedRequest, response:
           _count: true,
         })
       : null,
-    prisma.event.findMany({
-      where: { slug: { in: REAL_EVENT_SLUGS } },
-      select: {
-        id: true,
-        title: true,
-        slug: true,
-        status: true,
-        startsAt: true,
-        endsAt: true,
-        proofClosesAt: true,
-        priceInPaise: true,
-      },
-      orderBy: { createdAt: "desc" },
-    }),
   ]);
 
   const globalStats = !eventId ? await getPaymentStats() : null;
@@ -1466,7 +1535,6 @@ export async function adminListPayments(request: AuthenticatedRequest, response:
       unpaidCount: Math.max(0, total - paidCount),
       paidRevenueInPaise,
       eventId: eventId || null,
-      allEvents,
     },
   });
 }
@@ -1653,6 +1721,7 @@ export async function adminListUsers(request: AuthenticatedRequest, response: Re
             ? Promise.resolve(0)
             : prisma.registration.count({
                 where: {
+                  event: { slug: { in: REAL_EVENT_SLUGS } },
                   OR: [
                     { payment: { status: "PAID" } },
                     { status: "CONFIRMED" },
@@ -1967,6 +2036,8 @@ export async function adminDeleteUser(
     }
   }
 
+  invalidateAdminOverviewCache();
+
   await writeAdminAudit(request, {
     action: "user.delete",
     entityType: "User",
@@ -1991,13 +2062,19 @@ type CachedProofCounts = {
   expiresAt: number;
 };
 
-let cachedProofCounts: CachedProofCounts | null = null;
+const proofCountsCache = new Map<string, CachedProofCounts>();
 
 export function invalidateProofCountsCache() {
-  cachedProofCounts = null;
+  proofCountsCache.clear();
 }
 
 async function getProofCounts(eventId?: string): Promise<CachedProofCounts> {
+  const key = eventId || "all";
+  const cached = proofCountsCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached;
+  }
+
   const baseWhere: Prisma.RegistrationWhereInput = {
     ...(eventId ? { eventId } : { event: { slug: { in: REAL_EVENT_SLUGS } } }),
     OR: [
@@ -2006,23 +2083,33 @@ async function getProofCounts(eventId?: string): Promise<CachedProofCounts> {
     ],
   };
 
-  const [pending, approved, rejected, notSubmitted] = await Promise.all([
-    prisma.registration.count({ where: { ...baseWhere, proofStatus: ProofStatus.SUBMITTED } }),
-    prisma.registration.count({ where: { ...baseWhere, proofStatus: ProofStatus.APPROVED } }),
-    prisma.registration.count({ where: { ...baseWhere, proofStatus: ProofStatus.REJECTED } }),
-    prisma.registration.count({ where: { ...baseWhere, proofStatus: ProofStatus.NOT_SUBMITTED } }),
-  ]);
+  const groups = await prisma.registration.groupBy({
+    by: ["proofStatus"],
+    where: baseWhere,
+    _count: { _all: true },
+  });
 
-  const allCount = pending + approved + rejected + notSubmitted;
+  let pendingCount = 0;
+  let approvedCount = 0;
+  let rejectedCount = 0;
+  let notSubmittedCount = 0;
+  for (const grp of groups) {
+    if (grp.proofStatus === ProofStatus.SUBMITTED) pendingCount = grp._count._all;
+    else if (grp.proofStatus === ProofStatus.APPROVED) approvedCount = grp._count._all;
+    else if (grp.proofStatus === ProofStatus.REJECTED) rejectedCount = grp._count._all;
+    else if (grp.proofStatus === ProofStatus.NOT_SUBMITTED) notSubmittedCount = grp._count._all;
+  }
 
-  return {
-    pendingCount: pending,
-    approvedCount: approved,
-    rejectedCount: rejected,
-    notSubmittedCount: notSubmitted,
-    allCount,
+  const result: CachedProofCounts = {
+    pendingCount,
+    approvedCount,
+    rejectedCount,
+    notSubmittedCount,
+    allCount: pendingCount + approvedCount + rejectedCount + notSubmittedCount,
     expiresAt: Date.now() + 15_000,
   };
+  proofCountsCache.set(key, result);
+  return result;
 }
 
 export async function adminListProofs(request: AuthenticatedRequest, response: Response) {
@@ -2099,9 +2186,17 @@ export async function adminListProofs(request: AuthenticatedRequest, response: R
 
   const limit = Math.min(Math.max(1, pageSize || 25), 50);
 
-  // Parallel fetch: cached/fast counts and paginated items
-  const [countsData, items] = await Promise.all([
+  const baseEventWhere: Prisma.RegistrationWhereInput = {
+    ...paidCondition,
+    ...eventFilter,
+  };
+
+  const hasSubFilter = Boolean(filterStatus || searchOrConditions.length > 0);
+
+  // Parallel fetch: cached proof status breakdown + items + conditional filteredCount + event slug check
+  const [countsData, filteredCountOrNull, items, scopedEvent] = await Promise.all([
     getProofCounts(eventId),
+    hasSubFilter ? prisma.registration.count({ where }) : Promise.resolve(null),
     prisma.registration.findMany({
       where,
       orderBy: { registeredAt: "desc" },
@@ -2115,29 +2210,18 @@ export async function adminListProofs(request: AuthenticatedRequest, response: R
         payment: { select: { status: true } },
       },
     }),
+    eventId
+      ? prisma.event.findUnique({ where: { id: eventId }, select: { slug: true, title: true } })
+      : Promise.resolve(null),
   ]);
 
-  const baseEventWhere: Prisma.RegistrationWhereInput = {
-    ...paidCondition,
-    ...eventFilter,
-  };
+  const { pendingCount, approvedCount, rejectedCount, notSubmittedCount, allCount } = countsData;
+  const filteredCount = filteredCountOrNull ?? allCount;
 
-  const [filteredCount, allCount, approvedCount, pendingCount, rejectedCount, notSubmittedCount] = await Promise.all([
-    prisma.registration.count({ where }),
-    prisma.registration.count({ where: baseEventWhere }),
-    prisma.registration.count({ where: { ...baseEventWhere, proofStatus: "APPROVED" } }),
-    prisma.registration.count({ where: { ...baseEventWhere, proofStatus: "SUBMITTED" } }),
-    prisma.registration.count({ where: { ...baseEventWhere, proofStatus: "REJECTED" } }),
-    prisma.registration.count({ where: { ...baseEventWhere, proofStatus: "NOT_SUBMITTED" } }),
-  ]);
-
-  let isCancerScoped = false;
-  if (eventId) {
-    const ev = await prisma.event.findUnique({ where: { id: eventId }, select: { slug: true, title: true } });
-    if (ev && (ev.slug.includes("cancer") || ev.title.toLowerCase().includes("cancer"))) {
-      isCancerScoped = true;
-    }
-  }
+  const isCancerScoped = Boolean(
+    scopedEvent &&
+      (scopedEvent.slug.includes("cancer") || scopedEvent.title.toLowerCase().includes("cancer")),
+  );
 
   const downloadStats = getDownloadStats();
 
@@ -2305,7 +2389,7 @@ export async function adminReviewProof(request: AuthenticatedRequest, response: 
 // ── Medals & Dispatch Hub ──────────────────────────────────────
 
 export async function adminListMedals(request: AuthenticatedRequest, response: Response) {
-  const { page, pageSize, skip } = parsePage(request, 50);
+  const { page, pageSize, skip } = parsePage(request, 500);
   const status = q(request, "status"); // PENDING | DISPATCHED | DELIVERED | RETURNED | ALL
   const eventId = q(request, "eventId");
   const proofStatus = q(request, "proofStatus"); // default: APPROVED or all
@@ -2313,7 +2397,7 @@ export async function adminListMedals(request: AuthenticatedRequest, response: R
 
   const where: Prisma.RegistrationWhereInput = {
     status: { in: ["CONFIRMED", "COMPLETED"] },
-    ...(eventId ? { eventId } : {}),
+    ...(eventId ? { eventId } : { event: { slug: { in: REAL_EVENT_SLUGS } } }),
     ...(proofStatus && proofStatus !== "ALL"
       ? { proofStatus: proofStatus as never }
       : {}),
@@ -2344,53 +2428,72 @@ export async function adminListMedals(request: AuthenticatedRequest, response: R
       : {}),
   };
 
-  const [total, items, readyCount, dispatchedCount, deliveredCount, approvedCount] =
-    await Promise.all([
-      prisma.registration.count({ where }),
-      prisma.registration.findMany({
-        where,
-        orderBy: [
-          { medalDelivery: { dispatchedAt: { sort: "desc", nulls: "last" } } },
-          { registeredAt: "desc" },
-        ],
-        skip,
-        take: pageSize,
-        include: {
-          user: { select: { id: true, name: true, email: true, phone: true } },
-          event: { select: { id: true, title: true, slug: true } },
-          proofUpload: true,
-          certificate: { select: { id: true, certificateNumber: true, status: true, pdfUrl: true } },
-          medalDelivery: true,
+  const [total, items, medalCountsRaw] = await Promise.all([
+    prisma.registration.count({ where }),
+    prisma.registration.findMany({
+      where,
+      orderBy: [
+        { medalDelivery: { dispatchedAt: { sort: "desc", nulls: "last" } } },
+        { registeredAt: "desc" },
+      ],
+      skip,
+      take: pageSize,
+      include: {
+        user: { select: { id: true, name: true, email: true, phone: true } },
+        event: { select: { id: true, title: true, slug: true } },
+        proofUpload: {
+          select: {
+            id: true,
+            activityImageUrl: true,
+            sourceApp: true,
+            submittedAt: true,
+            reviewedAt: true,
+            reviewerNote: true,
+          },
         },
-      }),
-      prisma.registration.count({
-        where: {
-          status: { in: ["CONFIRMED", "COMPLETED"] },
-          OR: [{ medalDelivery: null }, { medalDelivery: { status: "PENDING" } }],
-          ...(eventId ? { eventId } : {}),
-        },
-      }),
-      prisma.registration.count({
-        where: {
-          status: { in: ["CONFIRMED", "COMPLETED"] },
-          medalDelivery: { status: "DISPATCHED" },
-          ...(eventId ? { eventId } : {}),
-        },
-      }),
-      prisma.registration.count({
-        where: {
-          status: { in: ["CONFIRMED", "COMPLETED"] },
-          medalDelivery: { status: "DELIVERED" },
-          ...(eventId ? { eventId } : {}),
-        },
-      }),
-      prisma.registration.count({
-        where: {
-          status: { in: ["CONFIRMED", "COMPLETED"] },
-          ...(eventId ? { eventId } : {}),
-        },
-      }),
-    ]);
+        certificate: { select: { id: true, certificateNumber: true, status: true, pdfUrl: true } },
+        medalDelivery: true,
+      },
+    }),
+    prisma.$queryRaw<
+      Array<{
+        ready_count: number;
+        dispatched_count: number;
+        delivered_count: number;
+        approved_count: number;
+      }>
+    >(
+      eventId
+        ? Prisma.sql`
+            SELECT
+              COUNT(*) FILTER (WHERE md.id IS NULL OR md.status::text = 'PENDING')::int AS ready_count,
+              COUNT(*) FILTER (WHERE md.status::text = 'DISPATCHED')::int AS dispatched_count,
+              COUNT(*) FILTER (WHERE md.status::text = 'DELIVERED')::int AS delivered_count,
+              COUNT(*)::int AS approved_count
+            FROM "Registration" r
+            LEFT JOIN "MedalDelivery" md ON md."registrationId" = r.id
+            WHERE r."eventId" = ${eventId}
+              AND r.status::text IN ('CONFIRMED', 'COMPLETED')
+          `
+        : Prisma.sql`
+            SELECT
+              COUNT(*) FILTER (WHERE md.id IS NULL OR md.status::text = 'PENDING')::int AS ready_count,
+              COUNT(*) FILTER (WHERE md.status::text = 'DISPATCHED')::int AS dispatched_count,
+              COUNT(*) FILTER (WHERE md.status::text = 'DELIVERED')::int AS delivered_count,
+              COUNT(*)::int AS approved_count
+            FROM "Registration" r
+            INNER JOIN "Event" e ON e.id = r."eventId"
+            LEFT JOIN "MedalDelivery" md ON md."registrationId" = r.id
+            WHERE e.slug = ANY(${REAL_EVENT_SLUGS})
+              AND r.status::text IN ('CONFIRMED', 'COMPLETED')
+          `,
+    ),
+  ]);
+
+  const readyCount = Number(medalCountsRaw[0]?.ready_count ?? 0);
+  const dispatchedCount = Number(medalCountsRaw[0]?.dispatched_count ?? 0);
+  const deliveredCount = Number(medalCountsRaw[0]?.delivered_count ?? 0);
+  const approvedCount = Number(medalCountsRaw[0]?.approved_count ?? 0);
 
   response.json({
     data: items,
@@ -2580,6 +2683,8 @@ export async function adminUpdateMedal(request: AuthenticatedRequest, response: 
       },
     },
   });
+
+  invalidateAdminOverviewCache();
 
   await writeAdminAudit(request, {
     action: "medal.update",
@@ -2806,6 +2911,8 @@ export async function adminImportCourierTracking(
     }
   }
 
+  invalidateAdminOverviewCache();
+
   await writeAdminAudit(request, {
     action: "medal.bulk_import",
     entityType: "MedalDelivery",
@@ -2870,7 +2977,9 @@ export async function adminListCertificates(request: AuthenticatedRequest, respo
     }),
     prisma.certificate.groupBy({
       by: ["status"],
-      where: eventId ? { registration: { eventId } } : undefined,
+      where: eventId
+        ? { registration: { eventId } }
+        : { registration: { event: { slug: { in: REAL_EVENT_SLUGS } } } },
       _count: { status: true },
     }),
   ]);

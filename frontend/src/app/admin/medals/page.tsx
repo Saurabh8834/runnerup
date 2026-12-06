@@ -28,11 +28,10 @@ import {
   X,
 } from "lucide-react";
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { adminFetch, downloadAdminExport, getFastAdminToken } from "../../../lib/admin-api";
 import { optimizeCloudinaryUrl } from "../../../lib/cloudinary";
-import { getApiUrl } from "../../../lib/api";
-import { AdminEmpty, AdminPageHeader } from "../ui";
+import { AdminEmpty, AdminPageHeader, AdminPagination } from "../ui";
 import { AdminEventScopeBar, EventScopeItem } from "../admin-event-scope";
 import { useAdminEventScope } from "../admin-event-context";
 
@@ -132,10 +131,24 @@ export default function AdminMedalDispatchPage() {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters
+  // Filters & Pagination
   const [statusTab, setStatusTab] = useState<string>("ALL"); // Default to ALL so dispatched medals with tracking are visible immediately
+  const [searchInput, setSearchInput] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [proofFilter, setProofFilter] = useState<string>("ALL");
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(50);
+  const [total, setTotal] = useState<number>(0);
+  const reqIdRef = useRef(0);
+
+  // Debounce search input by 300ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchQuery(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   // Selected item for drawer
   const [activeItem, setActiveItem] = useState<DispatchItem | null>(null);
@@ -149,12 +162,16 @@ export default function AdminMedalDispatchPage() {
   const [editStatus, setEditStatus] = useState<string>("DISPATCHED");
 
   // Main data load
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (targetPage = page, targetPageSize = pageSize) => {
     setLoading(true);
     setError(null);
+    const thisReqId = ++reqIdRef.current;
     try {
       const token = await getFastAdminToken(getToken, isSignedIn);
-      const params = new URLSearchParams({ pageSize: "500" });
+      const params = new URLSearchParams({
+        page: String(targetPage),
+        pageSize: String(targetPageSize),
+      });
       if (statusTab && statusTab !== "ALL") params.set("status", statusTab);
       if (selectedEventId) params.set("eventId", selectedEventId);
       if (proofFilter && proofFilter !== "ALL") params.set("proofStatus", proofFilter);
@@ -165,23 +182,27 @@ export default function AdminMedalDispatchPage() {
         meta: { stats?: DispatchStats; total: number };
       }>(`/api/admin/medals?${params.toString()}`, token);
 
+      if (thisReqId !== reqIdRef.current) return;
+
       setItems(json.data || []);
+      setTotal(json.meta?.total ?? (json.data?.length || 0));
       if (json.meta?.stats) {
         setStats(json.meta.stats);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load dispatch records");
+      if (thisReqId === reqIdRef.current) {
+        setError(err instanceof Error ? err.message : "Failed to load dispatch records");
+      }
     } finally {
-      setLoading(false);
+      if (thisReqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [getToken, statusTab, selectedEventId, proofFilter, searchQuery]);
+  }, [getToken, isSignedIn, statusTab, selectedEventId, proofFilter, searchQuery, page, pageSize]);
 
   useEffect(() => {
-    const timeout = setTimeout(() => {
-      void loadData();
-    }, 250);
-    return () => clearTimeout(timeout);
-  }, [loadData]);
+    void loadData(page, pageSize);
+  }, [loadData, page, pageSize]);
 
   // When drawer item opens, initialize edit form
   useEffect(() => {
@@ -438,7 +459,10 @@ export default function AdminMedalDispatchPage() {
       <AdminEventScopeBar
         events={events}
         selectedEventId={selectedEventId}
-        onSelectEvent={(id) => setSelectedEventId(id === "all" ? "" : id)}
+        onSelectEvent={(id) => {
+          setSelectedEventId(id === "all" ? "" : id);
+          setPage(1);
+        }}
         sectionName="Medal Logistics"
         totalCount={stats.readyCount + stats.dispatchedCount + stats.deliveredCount}
         paidCount={stats.approvedCount}
@@ -447,7 +471,7 @@ export default function AdminMedalDispatchPage() {
       {/* ── KPI Stats Cards ── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <div
-          onClick={() => setStatusTab("DISPATCHED")}
+          onClick={() => { setStatusTab("DISPATCHED"); setPage(1); }}
           className={`cursor-pointer rounded-2xl border p-4 transition-all ${statusTab === "DISPATCHED"
               ? "border-sky-500 bg-sky-500/15 shadow-sm ring-1 ring-sky-500/50"
               : "border-(--line) bg-(--panel) hover:border-(--line-strong)"
@@ -464,7 +488,7 @@ export default function AdminMedalDispatchPage() {
         </div>
 
         <div
-          onClick={() => setStatusTab("ALL")}
+          onClick={() => { setStatusTab("ALL"); setPage(1); }}
           className={`cursor-pointer rounded-2xl border p-4 transition-all ${statusTab === "ALL"
               ? "border-amber-500 bg-amber-500/15 shadow-sm ring-1 ring-amber-500/50"
               : "border-(--line) bg-(--panel) hover:border-(--line-strong)"
@@ -481,7 +505,7 @@ export default function AdminMedalDispatchPage() {
         </div>
 
         <div
-          onClick={() => setStatusTab("PENDING")}
+          onClick={() => { setStatusTab("PENDING"); setPage(1); }}
           className={`cursor-pointer rounded-2xl border p-4 transition-all ${statusTab === "PENDING"
               ? "border-amber-500 bg-amber-500/10 shadow-sm ring-1 ring-amber-500/40"
               : "border-(--line) bg-(--panel) hover:border-(--line-strong)"
@@ -498,7 +522,7 @@ export default function AdminMedalDispatchPage() {
         </div>
 
         <div
-          onClick={() => setStatusTab("DELIVERED")}
+          onClick={() => { setStatusTab("DELIVERED"); setPage(1); }}
           className={`cursor-pointer rounded-2xl border p-4 transition-all ${statusTab === "DELIVERED"
               ? "border-emerald-500 bg-emerald-500/10 shadow-sm ring-1 ring-emerald-500/40"
               : "border-(--line) bg-(--panel) hover:border-(--line-strong)"
@@ -520,19 +544,23 @@ export default function AdminMedalDispatchPage() {
         {/* Row 1: Search & Controls */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Search Box */}
-          <div className="relative min-w-[240px] flex-1">
+          <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-(--muted-soft)" />
             <input
               type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search by BIB, Name, Phone, City, Pincode..."
-              className="w-full rounded-xl border border-(--line) bg-(--panel-soft) py-2 pr-3 pl-9 text-xs text-(--foreground) outline-none transition focus:border-(--sage) sm:text-sm"
+              className="w-full rounded-xl border border-(--line) bg-(--panel-soft) py-2 pr-8 pl-9 text-xs text-(--foreground) outline-none transition focus:border-(--sage) sm:text-sm"
             />
-            {searchQuery ? (
+            {searchInput ? (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
+                onClick={() => {
+                  setSearchInput("");
+                  setSearchQuery("");
+                  setPage(1);
+                }}
                 className="absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-(--muted)"
               >
                 <X className="h-3.5 w-3.5" />
@@ -540,24 +568,10 @@ export default function AdminMedalDispatchPage() {
             ) : null}
           </div>
 
-          {/* Event Filter */}
-          <select
-            value={selectedEventId}
-            onChange={(e) => setSelectedEventId(e.target.value)}
-            className="rounded-xl border border-(--line) bg-(--panel-soft) px-3 py-2 text-xs text-(--foreground) outline-none transition focus:border-(--sage) sm:text-sm"
-          >
-            <option value="">All Events</option>
-            {events.map((ev) => (
-              <option key={ev.id} value={ev.id}>
-                {ev.title}
-              </option>
-            ))}
-          </select>
-
           {/* Refresh button */}
           <button
             type="button"
-            onClick={() => void loadData()}
+            onClick={() => void loadData(page, pageSize)}
             disabled={loading}
             className="flex items-center gap-1.5 rounded-xl border border-(--line) bg-(--panel-soft) px-3 py-2 text-xs font-semibold text-(--foreground) transition hover:bg-(--line) disabled:opacity-50"
           >
@@ -612,7 +626,7 @@ export default function AdminMedalDispatchPage() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setStatusTab(tab.id)}
+              onClick={() => { setStatusTab(tab.id); setPage(1); }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${statusTab === tab.id
                   ? "bg-(--foreground) text-(--background)"
                   : "text-(--muted) hover:bg-(--line) hover:text-(--foreground)"
@@ -626,7 +640,7 @@ export default function AdminMedalDispatchPage() {
             <span className="text-[0.7rem] text-(--muted-soft)">Proof:</span>
             <select
               value={proofFilter}
-              onChange={(e) => setProofFilter(e.target.value)}
+              onChange={(e) => { setProofFilter(e.target.value); setPage(1); }}
               className="rounded-lg border border-(--line) bg-(--panel-soft) px-2 py-1 text-[0.75rem] text-(--foreground)"
             >
               <option value="ALL">All Participants ({stats.approvedCount})</option>
@@ -655,7 +669,7 @@ export default function AdminMedalDispatchPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
+            <table className="w-full min-w-[860px] text-left text-xs sm:text-sm">
               <thead className="border-b border-(--line) bg-(--panel-soft) text-[0.7rem] font-bold uppercase tracking-wider text-(--muted)">
                 <tr>
                   <th className="py-3.5 pr-3 pl-4">BIB & Runner</th>
@@ -841,6 +855,20 @@ export default function AdminMedalDispatchPage() {
           </div>
         )}
       </div>
+
+      <AdminPagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        onPageChange={(p) => setPage(p)}
+        onPageSizeChange={(sz) => {
+          setPageSize(sz);
+          setPage(1);
+        }}
+        itemName="shipments"
+        pageSizeOptions={[50, 100, 200, 500]}
+        loading={loading}
+      />
 
       {/* ── Slide-over Detail Console Drawer ── */}
       <AnimatePresence>

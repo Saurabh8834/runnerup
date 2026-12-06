@@ -155,6 +155,13 @@ function NavIcon({ name }: { name: string }) {
           <circle cx="8.5" cy="8.5" r="1" />
         </svg>
       );
+    case "mail":
+      return (
+        <svg {...common}>
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="m3 7 9 6 9-6" />
+        </svg>
+      );
     default:
       return <span className="admin-nav-icon" />;
   }
@@ -747,7 +754,7 @@ function SidebarNav({
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span>Event Scope</span>
           </span>
-          <span className="text-[0.6rem] font-mono font-bold px-1.5 py-0.5 rounded border bg-black/40 border-white/10 text-[var(--foreground)]">
+          <span className="text-[0.6rem] font-mono font-bold px-1.5 py-0.5 rounded border bg-[var(--panel-soft)] border-[var(--line)] text-[var(--foreground)]">
             {isCombined ? "ALL" : isFarmers ? "FARMERS" : isKinetic ? "KINETIC" : isCancer ? "CANCER" : "IAF"}
           </span>
         </div>
@@ -765,14 +772,14 @@ function SidebarNav({
             }}
             className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs transition-all flex items-center justify-between cursor-pointer ${
               isFarmers
-                ? "bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-bold shadow-xs"
-                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-white/5"
+                ? "bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 font-bold shadow-xs"
+                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-[var(--sidebar-hover)]"
             }`}
           >
             <div className="flex items-center gap-2 truncate">
               <span className="text-sm">🌾</span>
               <div className="min-w-0">
-                <p className="truncate font-bold leading-tight text-white">Farmers Day</p>
+                <p className="truncate font-bold leading-tight text-[var(--sidebar-ink)]">Farmers Day</p>
                 <p className="text-[0.62rem] text-emerald-400/90 font-mono">23–30 Dec · Live</p>
               </div>
             </div>
@@ -793,14 +800,14 @@ function SidebarNav({
             }}
             className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs transition-all flex items-center justify-between cursor-pointer ${
               isKinetic
-                ? "bg-amber-500/20 border border-amber-500/50 text-amber-300 font-bold shadow-xs"
-                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-white/5"
+                ? "bg-amber-500/20 border border-amber-500/50 text-amber-400 font-bold shadow-xs"
+                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-[var(--sidebar-hover)]"
             }`}
           >
             <div className="flex items-center gap-2 truncate">
               <span className="text-sm">⚡</span>
               <div className="min-w-0">
-                <p className="truncate font-bold leading-tight text-white">Kinetic Run</p>
+                <p className="truncate font-bold leading-tight text-[var(--sidebar-ink)]">Kinetic Run</p>
                 <p className="text-[0.62rem] text-amber-400/90 font-mono">10–15 Dec · Live</p>
               </div>
             </div>
@@ -816,19 +823,19 @@ function SidebarNav({
               if (cancerEvent) {
                 setSelectedEventId(cancerEvent.id);
               } else {
-                setSelectedEventId("virtual-cancer-day-2026");
+                setSelectedEventId("national-cancer-awareness-day-virtual-run-2026");
               }
             }}
             className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs transition-all flex items-center justify-between cursor-pointer ${
               isCancer
-                ? "bg-purple-500/20 border border-purple-500/50 text-purple-300 font-bold shadow-xs"
-                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-white/5"
+                ? "bg-purple-500/20 border border-purple-500/50 text-purple-400 font-bold shadow-xs"
+                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-[var(--sidebar-hover)]"
             }`}
           >
             <div className="flex items-center gap-2 truncate">
               <span className="text-sm">🎗️</span>
               <div className="min-w-0">
-                <p className="truncate font-bold leading-tight text-white">Cancer Challenge</p>
+                <p className="truncate font-bold leading-tight text-[var(--sidebar-ink)]">Cancer Challenge</p>
                 <p className="text-[0.62rem] text-purple-400/90 font-mono">7–17 Nov · Concluded</p>
               </div>
             </div>
@@ -849,15 +856,15 @@ function SidebarNav({
             }}
             className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs transition-all flex items-center justify-between cursor-pointer ${
               isAirForce
-                ? "bg-amber-500/20 border border-amber-500/50 text-amber-300 font-bold shadow-xs"
-                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-white/5"
+                ? "bg-amber-500/20 border border-amber-500/50 text-amber-400 font-bold shadow-xs"
+                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-[var(--sidebar-hover)]"
             }`}
           >
             <div className="flex items-center gap-2 truncate">
               <span className="text-sm">🇮🇳</span>
               <div className="min-w-0">
-                <p className="truncate font-bold leading-tight text-white">Air Force Day</p>
-                <p className="text-[0.62rem] text-amber-400/90 font-mono">25–31 Oct · Master</p>
+                <p className="truncate font-bold leading-tight text-[var(--sidebar-ink)]">Air Force Day</p>
+                <p className="text-[0.62rem] text-amber-400/90 font-mono">25–30 Oct · Master</p>
               </div>
             </div>
             <span className="text-[0.6rem] font-black uppercase tracking-wider bg-amber-500/25 text-amber-400 px-1.5 py-0.5 rounded shrink-0 border border-amber-500/30">
@@ -871,8 +878,8 @@ function SidebarNav({
             onClick={() => setSelectedEventId("all")}
             className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs transition-all flex items-center justify-between cursor-pointer ${
               isCombined
-                ? "bg-white/10 border border-white/20 text-white font-bold shadow-xs"
-                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-white/5"
+                ? "bg-[var(--sidebar-active)] border border-[var(--sage)]/40 text-[var(--sidebar-ink)] font-bold shadow-xs"
+                : "border border-transparent text-[var(--sidebar-muted)] hover:text-[var(--foreground)] hover:bg-[var(--sidebar-hover)]"
             }`}
           >
             <div className="flex items-center gap-2 truncate">

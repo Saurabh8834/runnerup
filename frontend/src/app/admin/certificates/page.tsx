@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getApiUrl } from "../../../lib/api";
 import { adminFetch, formatDateTime, getFastAdminToken } from "../../../lib/admin-api";
-import { AdminEmpty, AdminPageHeader } from "../ui";
+import { AdminEmpty, AdminPageHeader, AdminPagination } from "../ui";
 import { AdminEventScopeBar } from "../admin-event-scope";
 import { useAdminEventScope } from "../admin-event-context";
 import {
@@ -302,8 +302,14 @@ const STATUS_INFO: Record<string, { label: string; color: string; hint: string }
 export default function AdminCertificatesPage() {
   const { getToken, isSignedIn } = useAuth();
   const [items, setItems] = useState<CertRow[]>([]);
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const reqIdRef = useRef(0);
   const {
     events,
     selectedEventId,
@@ -331,10 +337,23 @@ export default function AdminCertificatesPage() {
     total: 0,
   });
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const load = useCallback(async (targetPage = page, targetPageSize = pageSize) => {
+    setLoading(true);
+    const thisReqId = ++reqIdRef.current;
     try {
       const token = await getFastAdminToken(getToken, isSignedIn);
-      const params = new URLSearchParams({ pageSize: "1000" });
+      const params = new URLSearchParams({
+        page: String(targetPage),
+        pageSize: String(targetPageSize),
+      });
       if (statusFilter) params.set("status", statusFilter);
       if (selectedEventId) params.set("eventId", selectedEventId);
       if (search.trim()) params.set("search", search.trim());
@@ -345,16 +364,24 @@ export default function AdminCertificatesPage() {
           statusCounts?: { QUEUED: number; GENERATED: number; SENT: number; total: number };
         };
       }>(`/api/admin/certificates?${params}`, token);
+      if (thisReqId !== reqIdRef.current) return;
       setItems(json.data);
+      setTotal(json.meta?.total ?? json.data.length);
       if (json.meta?.statusCounts) {
         setCounts(json.meta.statusCounts);
       }
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "Failed to load certificates");
+      if (thisReqId === reqIdRef.current) {
+        toast("error", err instanceof Error ? err.message : "Failed to load certificates");
+      }
+    } finally {
+      if (thisReqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [getToken, isSignedIn, statusFilter, search, selectedEventId]); // eslint-disable-line
+  }, [getToken, isSignedIn, statusFilter, search, selectedEventId, page, pageSize]); // eslint-disable-line
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(page, pageSize); }, [load, page, pageSize]);
 
   /* Per-row actions */
   async function runAction(id: string, path: string, successMsg: string) {
@@ -477,7 +504,7 @@ export default function AdminCertificatesPage() {
         </div>
 
         {/* ── Stats ── */}
-        <div className="admin-stat-grid" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))" }}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="admin-stat">
             <div className="label">Pending</div>
             <div className="value">{queued}</div>
@@ -556,16 +583,19 @@ export default function AdminCertificatesPage() {
         <AdminEventScopeBar
           events={events}
           selectedEventId={selectedEventId}
-          onSelectEvent={(id) => setSelectedEventId(id === "all" ? "" : id)}
+          onSelectEvent={(id) => {
+            setSelectedEventId(id === "all" ? "" : id);
+            setPage(1);
+          }}
           sectionName="Certificates"
           totalCount={totalWithCert}
           paidCount={sent}
         />
 
         {/* ── Search & Filter Toolbar ── */}
-        <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl border border-[var(--line)] bg-[var(--panel)]">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl border border-[var(--line)] bg-[var(--panel)]">
           {/* Search Box */}
-          <div className="relative flex-1 min-w-[240px]">
+          <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted)] pointer-events-none z-10" />
             <input
               type="text"
@@ -577,13 +607,17 @@ export default function AdminCertificatesPage() {
                 paddingInlineEnd: "2.5rem",
               }}
               placeholder="Search runner name, email, bib #, cert #..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
             />
-            {search && (
+            {searchInput && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
+                onClick={() => {
+                  setSearchInput("");
+                  setSearch("");
+                  setPage(1);
+                }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--muted)] hover:text-[var(--foreground)]"
                 title="Clear search"
               >
@@ -593,11 +627,14 @@ export default function AdminCertificatesPage() {
           </div>
 
           {/* Status Dropdown Filter */}
-          <div className="w-48">
+          <div className="w-full sm:w-52 shrink-0">
             <select
               className="input text-sm h-10 w-full"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="">All statuses ({totalWithCert})</option>
               <option value="QUEUED">Pending ({queued})</option>
@@ -710,6 +747,20 @@ export default function AdminCertificatesPage() {
             </table>
           )}
         </div>
+
+        <AdminPagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={(p) => setPage(p)}
+          onPageSizeChange={(sz) => {
+            setPageSize(sz);
+            setPage(1);
+          }}
+          itemName="certificates"
+          pageSizeOptions={[50, 100, 200, 500]}
+          loading={loading}
+        />
       </div>
     </>
   );

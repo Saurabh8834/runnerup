@@ -105,6 +105,9 @@ export async function syncUserAndPaymentData(): Promise<FullSyncResult> {
           const list = (res as any).data || res;
           if (!list || !Array.isArray(list) || list.length === 0) break;
 
+          const pendingCreates: Array<() => Promise<unknown>> = [];
+          const pendingUpdates: Array<() => Promise<unknown>> = [];
+
           for (const cu of list) {
             const email = cu.emailAddresses?.[0]?.emailAddress?.toLowerCase()?.trim();
             if (!email) continue;
@@ -121,23 +124,25 @@ export async function syncUserAndPaymentData(): Promise<FullSyncResult> {
             if (!existing) {
               const base = email.split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 14);
               const username = `${base}_${cu.id.slice(-4)}`;
-              const created = await prisma.user.create({
-                data: {
-                  clerkId: cu.id,
-                  email,
-                  name,
-                  username,
-                  phone,
-                  avatarUrl,
-                  role: email === "sourav06556@gmail.com" ? "SUPER_ADMIN" : "RUNNER",
-                },
-              }).catch(() => null);
+              pendingCreates.push(async () => {
+                const created = await prisma.user.create({
+                  data: {
+                    clerkId: cu.id,
+                    email,
+                    name,
+                    username,
+                    phone,
+                    avatarUrl,
+                    role: email === "sourav06556@gmail.com" ? "SUPER_ADMIN" : "RUNNER",
+                  },
+                }).catch(() => null);
 
-              if (created) {
-                dbUserByClerkId.set(cu.id, created);
-                dbUserByEmail.set(email, created);
-              }
-              clerkUsersSynced++;
+                if (created) {
+                  dbUserByClerkId.set(cu.id, created);
+                  dbUserByEmail.set(email, created);
+                  clerkUsersSynced++;
+                }
+              });
             } else {
               const needsUpdate =
                 !existing.clerkId ||
@@ -146,20 +151,29 @@ export async function syncUserAndPaymentData(): Promise<FullSyncResult> {
                 (!existing.avatarUrl && avatarUrl);
 
               if (needsUpdate) {
-                await prisma.user.update({
-                  where: { id: existing.id },
-                  data: {
-                    clerkId: cu.id,
-                    phone: existing.phone || phone,
-                    avatarUrl: existing.avatarUrl || avatarUrl,
-                  },
-                }).catch(() => null);
-                existing.clerkId = cu.id;
-                if (!existing.phone && phone) existing.phone = phone;
-                if (!existing.avatarUrl && avatarUrl) existing.avatarUrl = avatarUrl;
-                clerkUsersSynced++;
+                pendingUpdates.push(async () => {
+                  const updated = await prisma.user.update({
+                    where: { id: existing.id },
+                    data: {
+                      clerkId: cu.id,
+                      phone: existing.phone || phone,
+                      avatarUrl: existing.avatarUrl || avatarUrl,
+                    },
+                  }).catch(() => null);
+                  if (updated) {
+                    existing.clerkId = cu.id;
+                    if (!existing.phone && phone) existing.phone = phone;
+                    if (!existing.avatarUrl && avatarUrl) existing.avatarUrl = avatarUrl;
+                    clerkUsersSynced++;
+                  }
+                });
               }
             }
+          }
+
+          const allOps = [...pendingCreates, ...pendingUpdates];
+          for (let i = 0; i < allOps.length; i += 10) {
+            await Promise.allSettled(allOps.slice(i, i + 10).map((fn) => fn()));
           }
 
           if (list.length < batchLimit) break;
@@ -185,15 +199,20 @@ export async function syncUserAndPaymentData(): Promise<FullSyncResult> {
     });
 
     let phonesSynced = 0;
-    for (const u of usersMissingPhone) {
-      const regPhone = u.registrations[0]?.shippingPhone?.trim();
-      if (regPhone && regPhone.length > 5) {
-        await prisma.user.update({
-          where: { id: u.id },
-          data: { phone: regPhone },
-        }).catch(() => null);
-        phonesSynced++;
-      }
+    const phoneUpdates = usersMissingPhone
+      .map((u) => ({ id: u.id, regPhone: u.registrations[0]?.shippingPhone?.trim() }))
+      .filter((item): item is { id: string; regPhone: string } => Boolean(item.regPhone && item.regPhone.length > 5));
+
+    for (let i = 0; i < phoneUpdates.length; i += 10) {
+      await Promise.allSettled(
+        phoneUpdates.slice(i, i + 10).map(async ({ id, regPhone }) => {
+          const updated = await prisma.user.update({
+            where: { id },
+            data: { phone: regPhone },
+          }).catch(() => null);
+          if (updated) phonesSynced++;
+        }),
+      );
     }
 
     // 5. Compute Final Counts

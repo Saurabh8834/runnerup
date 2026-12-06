@@ -171,20 +171,26 @@ function ProofSearchInput({
   loading: boolean;
 }) {
   const [val, setVal] = useState(initialValue);
+  const onSearchRef = useRef(onSearch);
+
+  useEffect(() => {
+    onSearchRef.current = onSearch;
+  }, [onSearch]);
 
   useEffect(() => {
     setVal(initialValue);
   }, [initialValue]);
 
-  // Debounce internal typing by 350ms
+  // Debounce internal typing by 350ms without resetting on parent re-renders
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (val !== initialValue) {
-        onSearch(val.trim());
+      const trimmed = val.trim();
+      if (trimmed !== initialValue) {
+        onSearchRef.current(trimmed);
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [val, initialValue, onSearch]);
+  }, [val, initialValue]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
@@ -458,29 +464,16 @@ export default function AdminProofsPage() {
     successRate: number;
     certDownloads: number;
     bibDownloads: number;
-  }>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("runnerup_admin_proof_counts");
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed && Number(parsed.certDownloads) >= 219) {
-            return parsed;
-          }
-        }
-      } catch { }
-    }
-    return {
-      pending: 0,
-      approved: 282,
-      rejected: 0,
-      notSubmitted: 30,
-      total: 312,
-      failedRate: 0,
-      successRate: 90,
-      certDownloads: 219,
-      bibDownloads: 248,
-    };
+  }>({
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+    notSubmitted: 0,
+    total: 0,
+    failedRate: 0,
+    successRate: 0,
+    certDownloads: 0,
+    bibDownloads: 0,
   });
   const [downloadMaps, setDownloadMaps] = useState<{
     certificates: Record<string, boolean>;
@@ -489,6 +482,7 @@ export default function AdminProofsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const reqIdRef = useRef(0);
   const { toasts, dismiss, toast } = useToast();
 
   // Search & Filters
@@ -525,6 +519,7 @@ export default function AdminProofsPage() {
 
   const load = useCallback(async (targetPage = page) => {
     setLoading(true);
+    const thisReqId = ++reqIdRef.current;
     try {
       const token = await getFastAdminToken(getToken, isSignedIn);
       const params = new URLSearchParams({
@@ -543,6 +538,8 @@ export default function AdminProofsPage() {
         `/api/admin/proofs?${params.toString()}`,
         token,
       );
+      if (thisReqId !== reqIdRef.current) return;
+
       setItems(json.data);
       setTotal(json.meta.total);
       setTotalPages(json.meta.totalPages ?? Math.max(1, Math.ceil(json.meta.total / 30)));
@@ -577,9 +574,6 @@ export default function AdminProofsPage() {
             bibs: json.meta.downloadsCount.bibDownloads ?? {},
           });
         }
-        try {
-          localStorage.setItem("runnerup_admin_proof_counts", JSON.stringify(updated));
-        } catch { }
       }
 
       // Initialize verifiedTimes map
@@ -591,9 +585,13 @@ export default function AdminProofsPage() {
       setVerifiedTimes(initialMap);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load proof submissions");
+      if (thisReqId === reqIdRef.current) {
+        setError(err instanceof Error ? err.message : "Failed to load proof submissions");
+      }
     } finally {
-      setLoading(false);
+      if (thisReqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [getToken, isSignedIn, statusFilter, q, page, selectedEventId]);
 
@@ -878,7 +876,7 @@ export default function AdminProofsPage() {
 
           {/* Status Tabs & Active Search Pill */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-xl bg-[var(--panel-soft)] p-1 border border-[var(--line)] text-xs font-semibold">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[var(--panel-soft)] p-1 border border-[var(--line)] text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setStatusFilter("ALL")}
@@ -1342,7 +1340,7 @@ export default function AdminProofsPage() {
 
                     {/* Right Column: GPS Screenshot Preview with Zoom & Open */}
                     <div className="flex flex-col">
-                      <p className="text-xs font-semibold text-[var(--muted)] mb-2 flex items-center justify-between">
+                      <div className="text-xs font-semibold text-[var(--muted)] mb-2 flex items-center justify-between">
                         <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> GPS Activity Screenshot</span>
                         <div className="flex items-center gap-2">
                           <label className="text-[0.7rem] text-[var(--sage)] hover:underline flex items-center gap-0.5 cursor-pointer">
@@ -1368,7 +1366,7 @@ export default function AdminProofsPage() {
                             </a>
                           )}
                         </div>
-                      </p>
+                      </div>
                       {row.proofUpload ? (
                         <ProofThumbnail
                           url={row.proofUpload.activityImageUrl}

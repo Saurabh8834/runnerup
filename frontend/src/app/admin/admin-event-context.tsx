@@ -73,10 +73,10 @@ export const DEFAULT_REAL_EVENTS: EventScopeItem[] = [
 const AdminEventContext = createContext<AdminEventContextValue | null>(null);
 
 export function AdminEventProvider({ children }: { children: React.ReactNode }) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isLoaded, isSignedIn } = useAuth();
   const [events, setEvents] = useState<EventScopeItem[]>(DEFAULT_REAL_EVENTS);
   const [selectedEventId, setSelectedEventIdState] = useState<string>("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   // Initialize from localStorage safely on client
   useEffect(() => {
@@ -101,8 +101,18 @@ export function AdminEventProvider({ children }: { children: React.ReactNode }) 
   };
 
   const loadEvents = async () => {
+    const hasEmergency = typeof window !== "undefined" && Boolean(localStorage.getItem("runnerup_admin_token"));
+    if (!isSignedIn && !hasEmergency) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
       const token = await getFastAdminToken(getToken, isSignedIn);
+      if (!token) {
+        setLoading(false);
+        return;
+      }
       const res = await adminFetch<{ data: EventScopeItem[] }>(
         "/api/admin/events?pageSize=100",
         token
@@ -127,7 +137,15 @@ export function AdminEventProvider({ children }: { children: React.ReactNode }) 
       const map = new Map<string, EventScopeItem>();
       DEFAULT_REAL_EVENTS.forEach((e) => map.set(e.slug, e));
       filtered.forEach((e) => map.set(e.slug, e));
-      setEvents(Array.from(map.values()));
+      const orderScore = (ev: EventScopeItem) => {
+        const s = (ev.slug || "").toLowerCase();
+        if (s.includes("farmer")) return 0;
+        if (s.includes("kinetic")) return 1;
+        if (s.includes("cancer")) return 2;
+        if (s.includes("air-force")) return 3;
+        return 4;
+      };
+      setEvents(Array.from(map.values()).sort((a, b) => orderScore(a) - orderScore(b)));
     } catch {
       // Fallback
     } finally {
@@ -136,8 +154,9 @@ export function AdminEventProvider({ children }: { children: React.ReactNode }) 
   };
 
   useEffect(() => {
+    if (!isLoaded) return;
     void loadEvents();
-  }, [getToken, isSignedIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isLoaded, getToken, isSignedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectedEvent = useMemo(() => {
     if (!selectedEventId || selectedEventId === "all") return null;

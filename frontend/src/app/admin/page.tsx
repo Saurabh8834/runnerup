@@ -19,7 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { adminFetch, formatDateTime, formatInrFromPaise, getFastAdminToken } from "../../lib/admin-api";
 import { AdminEmpty, AdminPageHeader, AdminPanel, AdminStat, CustomerStatusDot } from "./ui";
 import { AdminEventScopeBar } from "./admin-event-scope";
@@ -119,13 +119,10 @@ const TIME_RANGES = [
   { key: "all", label: "All Time" },
 ] as const;
 
-let cachedOverviewData: Overview | null = null;
+const overviewCacheMap = new Map<string, Overview>();
 
 export default function AdminOverviewPage() {
   const { getToken, isSignedIn } = useAuth();
-  const [data, setData] = useState<Overview | null>(() => cachedOverviewData);
-  const [loading, setLoading] = useState(!cachedOverviewData);
-  const [error, setError] = useState<string | null>(null);
 
   // Default to all (All Time) so all lifetime revenue, registrations, and metrics show immediately matching Razorpay
   const [selectedRange, setSelectedRange] = useState<"today" | "3d" | "7d" | "30d" | "all">("all");
@@ -140,13 +137,26 @@ export default function AdminOverviewPage() {
     isCombined,
   } = useAdminEventScope();
 
+  const scopeKey = `${selectedRange}:${selectedEventId || "all"}`;
+  const [data, setData] = useState<Overview | null>(() => overviewCacheMap.get(scopeKey) ?? null);
+  const [loading, setLoading] = useState(() => !overviewCacheMap.has(scopeKey));
+  const [error, setError] = useState<string | null>(null);
+  const reqIdRef = useRef(0);
+
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!cachedOverviewData) {
+    const currentKey = `${selectedRange}:${selectedEventId || "all"}`;
+    const cached = overviewCacheMap.get(currentKey) ?? null;
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
       setLoading(true);
     }
+
+    const thisReqId = ++reqIdRef.current;
     try {
       const token = await getFastAdminToken(getToken, isSignedIn);
       const queryParams = new URLSearchParams();
@@ -156,13 +166,19 @@ export default function AdminOverviewPage() {
       }
 
       const json = await adminFetch<{ data: Overview }>(`/api/admin/overview?${queryParams.toString()}`, token);
-      cachedOverviewData = json.data;
-      setData(json.data);
-      setError(null);
+      overviewCacheMap.set(currentKey, json.data);
+      if (thisReqId === reqIdRef.current) {
+        setData(json.data);
+        setError(null);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load admin metrics");
+      if (thisReqId === reqIdRef.current) {
+        setError(err instanceof Error ? err.message : "Failed to load admin metrics");
+      }
     } finally {
-      setLoading(false);
+      if (thisReqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [getToken, isSignedIn, selectedEventId, selectedRange]);
 
@@ -173,7 +189,8 @@ export default function AdminOverviewPage() {
       const token = await getFastAdminToken(getToken, isSignedIn);
       const json = await adminFetch<{
         data: { synced: number; totalPaid: number; totalRevenue: number; message: string };
-      }>("/api/admin/payments/sync", token, { method: "POST" });
+      }>("/api/admin/payments/sync", token, { method: "POST", timeoutMs: 60000 });
+      overviewCacheMap.clear();
       setSyncMessage(json.data.message);
       await load();
       setTimeout(() => setSyncMessage(null), 6000);
@@ -189,7 +206,7 @@ export default function AdminOverviewPage() {
     void load();
   }, [load]);
 
-  if (error) {
+  if (error && !data) {
     return (
       <div>
         <AdminPageHeader title="Executive Overview" description="Could not load live metrics." />
@@ -254,6 +271,15 @@ export default function AdminOverviewPage() {
         </div>
       </div>
 
+      {error && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-400 flex items-center justify-between gap-2">
+          <span>{error}</span>
+          <button className="underline font-bold cursor-pointer" onClick={() => void load()} type="button">
+            Retry
+          </button>
+        </div>
+      )}
+
       {syncMessage && (
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-400 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
@@ -273,254 +299,294 @@ export default function AdminOverviewPage() {
       />
 
       {/* ── OFFICIAL CHALLENGE RADAR (SEPARATED BY EVENT) ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4">
         {/* Card 1: Farmers Day Virtual Challenge 2026 */}
-        <div className={`rounded-2xl border-2 p-5 relative overflow-hidden shadow-sm transition-all ${
-          isFarmers
-            ? "border-emerald-500 bg-gradient-to-br from-emerald-500/15 via-emerald-500/5 to-transparent ring-2 ring-emerald-500/30"
-            : "border-emerald-500/40 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent"
-        }`}>
-          <div className="flex items-center justify-between">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              🌾 Live &amp; Open
-            </span>
-            <span className="text-xs font-mono text-(--muted)">23–30 Dec 2026</span>
-          </div>
+        {(() => {
+          const evStats = data?.eventBreakdown.find((e) => e.slug.includes("farmer"));
+          return (
+            <div className={`rounded-2xl border-2 p-5 relative overflow-hidden shadow-sm transition-all flex flex-col justify-between h-full min-w-0 ${
+              isFarmers
+                ? "border-emerald-500 bg-gradient-to-br from-emerald-500/15 via-emerald-500/5 to-transparent ring-2 ring-emerald-500/30"
+                : "border-emerald-500/40 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent"
+            }`}>
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                    🌾 Live &amp; Open
+                  </span>
+                  <span className="text-xs font-mono text-(--muted) whitespace-nowrap">23–30 Dec 2026</span>
+                </div>
 
-          <h3 className="text-base font-black text-(--foreground) mt-3 flex items-center gap-2">
-            <span>🌾</span> Farmers Day Virtual Challenge 2026
-          </h3>
-          <p className="text-xs text-(--muted) mt-0.5">Kisan Diwas · Medal + Keychain + Magnet · ₹499</p>
+                <h3 className="text-base font-black text-(--foreground) mt-3 flex items-start gap-2 leading-snug">
+                  <span className="shrink-0">🌾</span>
+                  <span>Farmers Day Virtual Challenge 2026</span>
+                </h3>
+                <p className="text-xs text-(--muted) mt-1">Kisan Diwas · Medal + Keychain + Magnet · ₹499</p>
+              </div>
 
-          <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-(--line)">
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Revenue</div>
-              <div className="text-base sm:text-lg font-black text-emerald-400 font-mono">
-                {formatInrFromPaise(
-                  data?.eventBreakdown.find((e) => e.slug.includes("farmer"))?.revenueInPaise ?? 0,
-                )}
+              <div>
+                <div className="mt-4 pt-3.5 border-t border-(--line) space-y-3">
+                  <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-(--line)/70">
+                    <span className="text-[10px] text-(--muted) uppercase font-bold tracking-wider">Revenue</span>
+                    <span className="text-lg font-black text-emerald-400 font-mono tabular-nums">
+                      {formatInrFromPaise(evStats?.revenueInPaise ?? 0)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold tracking-wider truncate">Paid Runners</div>
+                      <div className="text-base font-black text-(--foreground) font-mono tabular-nums mt-0.5">
+                        {evStats?.paidCount ?? 0}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold tracking-wider truncate">Pending</div>
+                      <div className="text-base font-black text-amber-400 font-mono tabular-nums mt-0.5">
+                        {evStats?.pendingCount ?? 0}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ev = data?.allEvents.find((e) => e.slug.includes("farmer")) || scopedEvents.find((e) => e.slug.includes("farmer"));
+                      if (ev) setSelectedEventId(ev.id);
+                    }}
+                    className={`flex-1 py-2 px-3 rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer shadow-sm transition-all ${
+                      isFarmers
+                        ? "bg-emerald-400 text-slate-950 font-black"
+                        : "bg-emerald-500 hover:bg-emerald-400 text-slate-950"
+                    }`}
+                  >
+                    {isFarmers ? "✓ Focused" : "Focus Scope →"}
+                  </button>
+                  <Link
+                    href="/admin/farmers-day"
+                    className="px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-black text-xs uppercase tracking-wider transition-all inline-flex items-center"
+                  >
+                    Hub
+                  </Link>
+                </div>
               </div>
             </div>
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Paid Runners</div>
-              <div className="text-base sm:text-lg font-black text-(--foreground) font-mono">
-                {data?.eventBreakdown.find((e) => e.slug.includes("farmer"))?.paidCount ?? 0}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Pending</div>
-              <div className="text-base sm:text-lg font-black text-amber-400 font-mono">
-                {data?.eventBreakdown.find((e) => e.slug.includes("farmer"))?.pendingCount ?? 0}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const ev = data?.allEvents.find((e) => e.slug.includes("farmer")) || scopedEvents.find((e) => e.slug.includes("farmer"));
-                if (ev) setSelectedEventId(ev.id);
-              }}
-              className={`flex-1 py-2 rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer shadow-sm transition-all ${
-                isFarmers
-                  ? "bg-emerald-400 text-slate-950 font-black"
-                  : "bg-emerald-500 hover:bg-emerald-400 text-slate-950"
-              }`}
-            >
-              {isFarmers ? "✓ Focused" : "Focus Scope →"}
-            </button>
-            <Link
-              href="/admin/farmers-day"
-              className="px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-black text-xs uppercase tracking-wider transition-all inline-flex items-center"
-            >
-              Hub
-            </Link>
-          </div>
-        </div>
+          );
+        })()}
 
         {/* Card 2: Kinetic Run Virtual Challenge 2026 */}
-        <div className={`rounded-2xl border-2 p-5 relative overflow-hidden shadow-sm transition-all ${
-          isKinetic
-            ? "border-amber-500 bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent ring-2 ring-amber-500/30"
-            : "border-amber-500/40 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent"
-        }`}>
-          <div className="flex items-center justify-between">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              ⚡ Live &amp; Open
-            </span>
-            <span className="text-xs font-mono text-(--muted)">10–15 Dec 2026</span>
-          </div>
-
-          <h3 className="text-base font-black text-(--foreground) mt-3 flex items-center gap-2">
-            <span>⚡</span> Kinetic Run Virtual Challenge 2026
-          </h3>
-          <p className="text-xs text-(--muted) mt-0.5">Momentum &amp; Endurance · Official ₹499</p>
-
-          <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-(--line)">
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Revenue</div>
-              <div className="text-base sm:text-lg font-black text-amber-400 font-mono">
-                {formatInrFromPaise(
-                  data?.eventBreakdown.find((e) => e.slug.includes("kinetic"))?.revenueInPaise ?? 0,
-                )}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Paid Runners</div>
-              <div className="text-base sm:text-lg font-black text-(--foreground) font-mono">
-                {data?.eventBreakdown.find((e) => e.slug.includes("kinetic"))?.paidCount ?? 0}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Medals Pipeline</div>
-              <div className="text-xs font-black text-amber-400 font-mono mt-1">
-                In Production
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              const ev = data?.allEvents.find((e) => e.slug.includes("kinetic")) || scopedEvents.find((e) => e.slug.includes("kinetic"));
-              if (ev) setSelectedEventId(ev.id);
-            }}
-            className={`w-full mt-4 py-2 rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer shadow-sm transition-all ${
+        {(() => {
+          const evStats = data?.eventBreakdown.find((e) => e.slug.includes("kinetic"));
+          return (
+            <div className={`rounded-2xl border-2 p-5 relative overflow-hidden shadow-sm transition-all flex flex-col justify-between h-full min-w-0 ${
               isKinetic
-                ? "bg-amber-400 text-slate-950 font-black"
-                : "bg-amber-500 hover:bg-amber-400 text-slate-950"
-            }`}
-          >
-            {isKinetic
-              ? "✓ Currently Focused (Isolated)"
-              : "Focus Kinetic Challenge Data →"}
-          </button>
-        </div>
+                ? "border-amber-500 bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent ring-2 ring-amber-500/30"
+                : "border-amber-500/40 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent"
+            }`}>
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-500/20 text-amber-400 border border-amber-500/30 whitespace-nowrap">
+                    ⚡ Live &amp; Open
+                  </span>
+                  <span className="text-xs font-mono text-(--muted) whitespace-nowrap">10–15 Dec 2026</span>
+                </div>
 
-        {/* Card 2: National Cancer Awareness Day 2026 */}
-        <div className={`rounded-2xl border-2 p-5 relative overflow-hidden shadow-sm transition-all ${
-          isCancer
-            ? "border-purple-500 bg-gradient-to-br from-purple-500/15 via-purple-500/5 to-transparent ring-2 ring-purple-500/30"
-            : "border-slate-700 bg-gradient-to-br from-slate-800/30 via-slate-800/10 to-transparent"
-        }`}>
-          <div className="flex items-center justify-between">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
-              ⚪ Concluded &amp; Closed
-            </span>
-            <span className="text-xs font-mono text-(--muted)">7–17 Nov 2026</span>
-          </div>
+                <h3 className="text-base font-black text-(--foreground) mt-3 flex items-start gap-2 leading-snug">
+                  <span className="shrink-0">⚡</span>
+                  <span>Kinetic Run Virtual Challenge 2026</span>
+                </h3>
+                <p className="text-xs text-(--muted) mt-1">Momentum &amp; Endurance · Official ₹499</p>
+              </div>
 
-          <h3 className="text-base font-black text-(--foreground) mt-3 flex items-center gap-2">
-            <span>🎗️</span> National Cancer Awareness Day 2026
-          </h3>
-          <p className="text-xs text-(--muted) mt-0.5">Concluded · Commemorative 3D Metal Medal</p>
+              <div>
+                <div className="mt-4 pt-3.5 border-t border-(--line) space-y-3">
+                  <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-(--line)/70">
+                    <span className="text-[10px] text-(--muted) uppercase font-bold tracking-wider">Revenue</span>
+                    <span className="text-lg font-black text-amber-400 font-mono tabular-nums">
+                      {formatInrFromPaise(evStats?.revenueInPaise ?? 0)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold tracking-wider truncate">Paid Runners</div>
+                      <div className="text-base font-black text-(--foreground) font-mono tabular-nums mt-0.5">
+                        {evStats?.paidCount ?? 0}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold tracking-wider truncate">Medals Pipeline</div>
+                      <div className="text-xs font-black text-amber-400 font-mono mt-1.5">
+                        In Production
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
-          <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-(--line)">
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Revenue</div>
-              <div className="text-base sm:text-lg font-black text-purple-400 font-mono">
-                {formatInrFromPaise(
-                  data?.eventBreakdown.find((e) => e.slug.includes("cancer"))?.revenueInPaise ?? 17714500,
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ev = data?.allEvents.find((e) => e.slug.includes("kinetic")) || scopedEvents.find((e) => e.slug.includes("kinetic"));
+                    if (ev) setSelectedEventId(ev.id);
+                  }}
+                  className={`w-full mt-4 py-2 px-3 rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer shadow-sm transition-all ${
+                    isKinetic
+                      ? "bg-amber-400 text-slate-950 font-black"
+                      : "bg-amber-500 hover:bg-amber-400 text-slate-950"
+                  }`}
+                >
+                  {isKinetic
+                    ? "✓ Currently Focused"
+                    : "Focus Kinetic Data →"}
+                </button>
               </div>
             </div>
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Paid Runners</div>
-              <div className="text-base sm:text-lg font-black text-(--foreground) font-mono">
-                {data?.eventBreakdown.find((e) => e.slug.includes("cancer"))?.paidCount ?? 355}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Medals Delivered</div>
-              <div className="text-base sm:text-lg font-black text-emerald-400 font-mono">
-                {data?.eventBreakdown.find((e) => e.slug.includes("cancer"))?.medalsDelivered ?? 283}
-                <span className="text-xs text-(--muted) font-normal ml-0.5">
-                  /{data?.eventBreakdown.find((e) => e.slug.includes("cancer"))?.paidCount ?? 355}
-                </span>
-              </div>
-            </div>
-          </div>
+          );
+        })()}
 
-          <button
-            type="button"
-            onClick={() => {
-              const ev = data?.allEvents.find((e) => e.slug.includes("cancer")) || scopedEvents.find((e) => e.slug.includes("cancer"));
-              if (ev) setSelectedEventId(ev.id);
-            }}
-            className={`w-full mt-4 py-2 rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer shadow-sm transition-all ${
+        {/* Card 3: National Cancer Awareness Day 2026 */}
+        {(() => {
+          const evStats = data?.eventBreakdown.find((e) => e.slug.includes("cancer"));
+          return (
+            <div className={`rounded-2xl border-2 p-5 relative overflow-hidden shadow-sm transition-all flex flex-col justify-between h-full min-w-0 ${
               isCancer
-                ? "bg-purple-400 text-slate-950 font-black"
-                : "bg-slate-700 hover:bg-slate-600 text-white"
-            }`}
-          >
-            {isCancer
-              ? "✓ Currently Focused (Isolated)"
-              : "Focus Cancer Challenge Data →"}
-          </button>
-        </div>
+                ? "border-purple-500 bg-gradient-to-br from-purple-500/15 via-purple-500/5 to-transparent ring-2 ring-purple-500/30"
+                : "border-(--line-strong) bg-gradient-to-br from-purple-500/5 via-transparent to-transparent"
+            }`}>
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-zinc-800 text-zinc-300 border border-zinc-700 whitespace-nowrap">
+                    ⚪ Closed
+                  </span>
+                  <span className="text-xs font-mono text-(--muted) whitespace-nowrap">7–17 Nov 2026</span>
+                </div>
 
-        {/* Card 3: Indian Air Force Day 2026 */}
-        <div className={`rounded-2xl border p-5 relative overflow-hidden shadow-sm transition-all ${
-          isAirForce
-            ? "border-sky-500 bg-gradient-to-br from-sky-500/15 via-sky-500/5 to-transparent ring-2 ring-sky-500/30"
-            : "border-slate-700 bg-gradient-to-br from-slate-800/30 via-slate-800/10 to-transparent"
-        }`}>
-          <div className="flex items-center justify-between">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
-              ⚪ Concluded &amp; Closed
-            </span>
-            <span className="text-xs font-mono text-(--muted)">25–31 Oct 2026</span>
-          </div>
+                <h3 className="text-base font-black text-(--foreground) mt-3 flex items-start gap-2 leading-snug">
+                  <span className="shrink-0">🎗️</span>
+                  <span>National Cancer Awareness Day 2026</span>
+                </h3>
+                <p className="text-xs text-(--muted) mt-1">Concluded · Commemorative 3D Metal Medal</p>
+              </div>
 
-          <h3 className="text-base font-black text-(--foreground) mt-3 flex items-center gap-2">
-            <span>🇮🇳</span> Indian Air Force Day Virtual Challenge 2026
-          </h3>
-          <p className="text-xs text-(--muted) mt-0.5">Commemorative Virtual Marathon</p>
+              <div>
+                <div className="mt-4 pt-3.5 border-t border-(--line) space-y-3">
+                  <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-(--line)/70">
+                    <span className="text-[10px] text-(--muted) uppercase font-bold tracking-wider">Revenue</span>
+                    <span className="text-lg font-black text-purple-400 font-mono tabular-nums">
+                      {formatInrFromPaise(evStats?.revenueInPaise ?? 0)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold tracking-wider truncate">Paid Runners</div>
+                      <div className="text-base font-black text-(--foreground) font-mono tabular-nums mt-0.5">
+                        {evStats?.paidCount ?? 0}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold tracking-wider truncate">Medals Delivered</div>
+                      <div className="text-base font-black text-emerald-400 font-mono tabular-nums mt-0.5">
+                        {evStats?.medalsDelivered ?? 0}
+                        <span className="text-xs text-(--muted) font-normal ml-0.5">
+                          /{evStats?.paidCount ?? 0}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
-          <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-(--line)">
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Final Revenue</div>
-              <div className="text-base sm:text-lg font-black text-(--foreground) font-mono">
-                {formatInrFromPaise(
-                  data?.eventBreakdown.find((e) => e.slug.includes("air-force"))?.revenueInPaise ?? 15033800,
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ev = data?.allEvents.find((e) => e.slug.includes("cancer")) || scopedEvents.find((e) => e.slug.includes("cancer"));
+                    if (ev) setSelectedEventId(ev.id);
+                  }}
+                  className={`w-full mt-4 py-2 px-3 rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer shadow-sm transition-all ${
+                    isCancer
+                      ? "bg-purple-400 text-slate-950 font-black"
+                      : "bg-slate-700 hover:bg-slate-600 text-white"
+                  }`}
+                >
+                  {isCancer
+                    ? "✓ Currently Focused"
+                    : "Focus Cancer Data →"}
+                </button>
               </div>
             </div>
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Total Paid</div>
-              <div className="text-base sm:text-lg font-black text-(--foreground) font-mono">
-                {data?.eventBreakdown.find((e) => e.slug.includes("air-force"))?.paidCount ?? 313}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] text-(--muted) uppercase font-bold">Medals Delivered</div>
-              <div className="text-base sm:text-lg font-black text-emerald-400 font-mono">
-                {data?.eventBreakdown.find((e) => e.slug.includes("air-force"))?.medalsDelivered ?? 300}
-                <span className="text-xs text-(--muted) font-normal ml-0.5">
-                  /{data?.eventBreakdown.find((e) => e.slug.includes("air-force"))?.paidCount ?? 313}
-                </span>
-              </div>
-            </div>
-          </div>
+          );
+        })()}
 
-          <button
-            type="button"
-            onClick={() => {
-              const ev = data?.allEvents.find((e) => e.slug.includes("air-force")) || scopedEvents.find((e) => e.slug.includes("air-force"));
-              if (ev) setSelectedEventId(ev.id);
-            }}
-            className={`w-full mt-4 py-2 rounded-xl border border-(--line) font-black text-xs uppercase tracking-wider cursor-pointer transition-all ${
+        {/* Card 4: Indian Air Force Day 2026 */}
+        {(() => {
+          const evStats = data?.eventBreakdown.find((e) => e.slug.includes("air-force"));
+          return (
+            <div className={`rounded-2xl border p-5 relative overflow-hidden shadow-sm transition-all flex flex-col justify-between h-full min-w-0 ${
               isAirForce
-                ? "bg-sky-400 text-slate-950 font-black"
-                : "bg-(--panel-soft) hover:bg-(--panel) text-(--foreground)"
-            }`}
-          >
-            {isAirForce
-              ? "✓ Currently Focused (Isolated)"
-              : "Focus IAF Archive Data →"}
-          </button>
-        </div>
+                ? "border-sky-500 bg-gradient-to-br from-sky-500/15 via-sky-500/5 to-transparent ring-2 ring-sky-500/30"
+                : "border-(--line-strong) bg-gradient-to-br from-sky-500/5 via-transparent to-transparent"
+            }`}>
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-zinc-800 text-zinc-300 border border-zinc-700 whitespace-nowrap">
+                    ⚪ Closed
+                  </span>
+                  <span className="text-xs font-mono text-(--muted) whitespace-nowrap">25–30 Oct 2026</span>
+                </div>
+
+                <h3 className="text-base font-black text-(--foreground) mt-3 flex items-start gap-2 leading-snug">
+                  <span className="shrink-0">🇮🇳</span>
+                  <span>Indian Air Force Day Virtual Challenge 2026</span>
+                </h3>
+                <p className="text-xs text-(--muted) mt-1">Commemorative Virtual Marathon</p>
+              </div>
+
+              <div>
+                <div className="mt-4 pt-3.5 border-t border-(--line) space-y-3">
+                  <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-(--line)/70">
+                    <span className="text-[10px] text-(--muted) uppercase font-bold tracking-wider">Final Revenue</span>
+                    <span className="text-lg font-black text-(--foreground) font-mono tabular-nums">
+                      {formatInrFromPaise(evStats?.revenueInPaise ?? 0)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold tracking-wider truncate">Total Paid</div>
+                      <div className="text-base font-black text-(--foreground) font-mono tabular-nums mt-0.5">
+                        {evStats?.paidCount ?? 0}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold tracking-wider truncate">Medals Delivered</div>
+                      <div className="text-base font-black text-emerald-400 font-mono tabular-nums mt-0.5">
+                        {evStats?.medalsDelivered ?? 0}
+                        <span className="text-xs text-(--muted) font-normal ml-0.5">
+                          /{evStats?.paidCount ?? 0}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ev = data?.allEvents.find((e) => e.slug.includes("air-force")) || scopedEvents.find((e) => e.slug.includes("air-force"));
+                    if (ev) setSelectedEventId(ev.id);
+                  }}
+                  className={`w-full mt-4 py-2 px-3 rounded-xl border border-(--line) font-black text-xs uppercase tracking-wider cursor-pointer transition-all ${
+                    isAirForce
+                      ? "bg-sky-400 text-slate-950 font-black"
+                      : "bg-(--panel-soft) hover:bg-(--panel) text-(--foreground)"
+                  }`}
+                >
+                  {isAirForce
+                    ? "✓ Currently Focused"
+                    : "Focus IAF Archive →"}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* ── FILTER TOOLBAR (Time Range Only - No Duplicate Event Dropdown) ── */}
@@ -684,7 +750,7 @@ export default function AdminOverviewPage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4">
           {/* 0. Farmers Day Virtual Challenge 2026 */}
           {(() => {
             const ev = data?.eventBreakdown.find((e) => e.slug.includes("farmer"));
@@ -694,17 +760,17 @@ export default function AdminOverviewPage() {
             const pending = ev?.medalsPending ?? total;
 
             return (
-              <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent p-4 flex flex-col justify-between">
+              <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent p-4 flex flex-col justify-between min-w-0">
                 <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">🌾</span>
-                      <div>
-                        <h3 className="font-bold text-sm text-(--foreground) leading-tight">Farmers Day 2026</h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-base shrink-0">🌾</span>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-sm text-(--foreground) leading-tight truncate">Farmers Day 2026</h3>
                         <p className="text-[0.65rem] text-emerald-400 font-mono">23–30 Dec · Active Challenge</p>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap shrink-0">
                       OPEN · LIVE
                     </span>
                   </div>
@@ -720,23 +786,23 @@ export default function AdminOverviewPage() {
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-(--line) text-center">
-                    <div className="rounded-lg bg-black/20 p-2">
-                      <div className="text-[10px] text-(--muted) uppercase font-bold">Claimed</div>
-                      <div className="text-base font-black text-(--foreground) font-mono mt-0.5">{total}</div>
+                    <div className="rounded-lg bg-black/20 p-2 min-w-0">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold truncate">Claimed</div>
+                      <div className="text-base font-black text-(--foreground) font-mono tabular-nums mt-0.5">{total}</div>
                     </div>
-                    <div className="rounded-lg bg-black/20 p-2">
-                      <div className="text-[10px] text-amber-400 uppercase font-bold">Dispatched</div>
-                      <div className="text-base font-black text-amber-400 font-mono mt-0.5">{dispatched}</div>
+                    <div className="rounded-lg bg-black/20 p-2 min-w-0">
+                      <div className="text-[10px] text-amber-400 uppercase font-bold truncate">Dispatched</div>
+                      <div className="text-base font-black text-amber-400 font-mono tabular-nums mt-0.5">{dispatched}</div>
                     </div>
-                    <div className="rounded-lg bg-black/20 p-2">
-                      <div className="text-[10px] text-emerald-400 uppercase font-bold">Delivered</div>
-                      <div className="text-base font-black text-emerald-400 font-mono mt-0.5">{delivered}</div>
+                    <div className="rounded-lg bg-black/20 p-2 min-w-0">
+                      <div className="text-[10px] text-emerald-400 uppercase font-bold truncate">Delivered</div>
+                      <div className="text-base font-black text-emerald-400 font-mono tabular-nums mt-0.5">{delivered}</div>
                     </div>
                   </div>
 
                   <div className="mt-3 text-[11px] text-(--muted) flex items-center justify-between">
                     <span>Kit Includes:</span>
-                    <span className="font-semibold text-white">Medal + Keychain + Magnet</span>
+                    <span className="font-semibold text-(--foreground)">Medal + Keychain + Magnet</span>
                   </div>
                 </div>
 
@@ -753,23 +819,23 @@ export default function AdminOverviewPage() {
           {/* 1. Kinetic Run Virtual Challenge */}
           {(() => {
             const ev = data?.eventBreakdown.find((e) => e.slug.includes("kinetic"));
-            const total = ev?.paidCount ?? 128;
+            const total = ev?.paidCount ?? 0;
             const delivered = ev?.medalsDelivered ?? 0;
             const dispatched = ev?.medalsDispatched ?? 0;
             const pending = ev?.medalsPending ?? total;
 
             return (
-              <div className="rounded-xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent p-4 flex flex-col justify-between">
+              <div className="rounded-xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent p-4 flex flex-col justify-between min-w-0">
                 <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">⚡</span>
-                      <div>
-                        <h3 className="font-bold text-sm text-(--foreground) leading-tight">Kinetic Run 2026</h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-base shrink-0">⚡</span>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-sm text-(--foreground) leading-tight truncate">Kinetic Run 2026</h3>
                         <p className="text-[0.65rem] text-amber-400 font-mono">10–15 Dec · Active Challenge</p>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-500/20 text-amber-400 border border-amber-500/30 whitespace-nowrap shrink-0">
                       OPEN · UPCOMING
                     </span>
                   </div>
@@ -787,23 +853,23 @@ export default function AdminOverviewPage() {
 
                   {/* Quantitative Stats */}
                   <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-(--line) text-center">
-                    <div className="rounded-lg bg-black/20 p-2">
-                      <div className="text-[10px] text-(--muted) uppercase font-bold">Claimed</div>
-                      <div className="text-base font-black text-(--foreground) font-mono mt-0.5">{total}</div>
+                    <div className="rounded-lg bg-black/20 p-2 min-w-0">
+                      <div className="text-[10px] text-(--muted) uppercase font-bold truncate">Claimed</div>
+                      <div className="text-base font-black text-(--foreground) font-mono tabular-nums mt-0.5">{total}</div>
                     </div>
-                    <div className="rounded-lg bg-black/20 p-2">
-                      <div className="text-[10px] text-amber-400 uppercase font-bold">Dispatched</div>
-                      <div className="text-base font-black text-amber-400 font-mono mt-0.5">{dispatched}</div>
+                    <div className="rounded-lg bg-black/20 p-2 min-w-0">
+                      <div className="text-[10px] text-amber-400 uppercase font-bold truncate">Dispatched</div>
+                      <div className="text-base font-black text-amber-400 font-mono tabular-nums mt-0.5">{dispatched}</div>
                     </div>
-                    <div className="rounded-lg bg-black/20 p-2">
-                      <div className="text-[10px] text-emerald-400 uppercase font-bold">Delivered</div>
-                      <div className="text-base font-black text-emerald-400 font-mono mt-0.5">{delivered}</div>
+                    <div className="rounded-lg bg-black/20 p-2 min-w-0">
+                      <div className="text-[10px] text-emerald-400 uppercase font-bold truncate">Delivered</div>
+                      <div className="text-base font-black text-emerald-400 font-mono tabular-nums mt-0.5">{delivered}</div>
                     </div>
                   </div>
 
                   <div className="mt-3 text-[11px] text-(--muted) flex items-center justify-between">
                     <span>Logistics Partner:</span>
-                    <span className="font-semibold text-white">Delhivery Surface &amp; Air</span>
+                    <span className="font-semibold text-(--foreground)">Delhivery Surface &amp; Air</span>
                   </div>
                 </div>
 
@@ -820,25 +886,25 @@ export default function AdminOverviewPage() {
           {/* 2. Cancer Awareness Day 2026 */}
           {(() => {
             const ev = data?.eventBreakdown.find((e) => e.slug.includes("cancer"));
-            const total = ev?.paidCount ?? 355;
-            const delivered = ev?.medalsDelivered ?? 283;
-            const dispatched = ev?.medalsDispatched ?? 65;
-            const pending = ev?.medalsPending ?? 7;
-            const delPercent = total > 0 ? Math.round((delivered / total) * 100) : 80;
-            const dispPercent = total > 0 ? Math.round((dispatched / total) * 100) : 18;
+            const total = ev?.paidCount ?? 0;
+            const delivered = ev?.medalsDelivered ?? 0;
+            const dispatched = ev?.medalsDispatched ?? 0;
+            const pending = ev?.medalsPending ?? 0;
+            const delPercent = total > 0 ? Math.round((delivered / total) * 100) : 0;
+            const dispPercent = total > 0 ? Math.round((dispatched / total) * 100) : 0;
 
             return (
-              <div className="rounded-xl border border-purple-500/30 bg-gradient-to-br from-purple-500/10 via-purple-500/5 to-transparent p-4 flex flex-col justify-between">
+              <div className="rounded-xl border border-purple-500/30 bg-gradient-to-br from-purple-500/10 via-purple-500/5 to-transparent p-4 flex flex-col justify-between min-w-0">
                 <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">🎗️</span>
-                      <div>
-                        <h3 className="font-bold text-sm text-(--foreground) leading-tight">Cancer Challenge 2026</h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-base shrink-0">🎗️</span>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-sm text-(--foreground) leading-tight truncate">Cancer Challenge 2026</h3>
                         <p className="text-[0.65rem] text-purple-400 font-mono">7–17 Nov · Concluded</p>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-zinc-800 text-zinc-300 border border-zinc-700 whitespace-nowrap shrink-0">
                       CLOSED · FINAL MILE
                     </span>
                   </div>
@@ -857,23 +923,23 @@ export default function AdminOverviewPage() {
 
                   {/* Quantitative Stats */}
                   <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-(--line) text-center">
-                    <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-2">
-                      <div className="text-[10px] text-emerald-400 uppercase font-bold">Delivered</div>
-                      <div className="text-base font-black text-emerald-400 font-mono mt-0.5">{delivered}</div>
+                    <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-2 min-w-0">
+                      <div className="text-[10px] text-emerald-400 uppercase font-bold truncate">Delivered</div>
+                      <div className="text-base font-black text-emerald-400 font-mono tabular-nums mt-0.5">{delivered}</div>
                     </div>
-                    <div className="rounded-lg bg-sky-500/10 border border-sky-500/20 p-2">
-                      <div className="text-[10px] text-sky-400 uppercase font-bold">In-Transit</div>
-                      <div className="text-base font-black text-sky-400 font-mono mt-0.5">{dispatched}</div>
+                    <div className="rounded-lg bg-sky-500/10 border border-sky-500/20 p-2 min-w-0">
+                      <div className="text-[10px] text-sky-400 uppercase font-bold truncate">In-Transit</div>
+                      <div className="text-base font-black text-sky-400 font-mono tabular-nums mt-0.5">{dispatched}</div>
                     </div>
-                    <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 p-2">
-                      <div className="text-[10px] text-amber-400 uppercase font-bold">Pending</div>
-                      <div className="text-base font-black text-amber-400 font-mono mt-0.5">{pending}</div>
+                    <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 p-2 min-w-0">
+                      <div className="text-[10px] text-amber-400 uppercase font-bold truncate">Pending</div>
+                      <div className="text-base font-black text-amber-400 font-mono tabular-nums mt-0.5">{pending}</div>
                     </div>
                   </div>
 
                   <div className="mt-3 text-[11px] text-(--muted) flex items-center justify-between">
                     <span>Active Couriers:</span>
-                    <span className="font-semibold text-white">Delhivery (344) · DTDC Air (4)</span>
+                    <span className="font-semibold text-(--foreground)">Delhivery (344) · DTDC Air (4)</span>
                   </div>
                 </div>
 
@@ -890,25 +956,25 @@ export default function AdminOverviewPage() {
           {/* 3. Indian Air Force Day 2026 */}
           {(() => {
             const ev = data?.eventBreakdown.find((e) => e.slug.includes("air-force"));
-            const total = ev?.paidCount ?? 313;
-            const delivered = ev?.medalsDelivered ?? 300;
-            const dispatched = ev?.medalsDispatched ?? 13;
+            const total = ev?.paidCount ?? 0;
+            const delivered = ev?.medalsDelivered ?? 0;
+            const dispatched = ev?.medalsDispatched ?? 0;
             const pending = ev?.medalsPending ?? 0;
-            const delPercent = total > 0 ? Math.round((delivered / total) * 100) : 96;
+            const delPercent = total > 0 ? Math.round((delivered / total) * 100) : 0;
 
             return (
-              <div className="rounded-xl border border-sky-500/30 bg-gradient-to-br from-sky-500/10 via-sky-500/5 to-transparent p-4 flex flex-col justify-between">
+              <div className="rounded-xl border border-sky-500/30 bg-gradient-to-br from-sky-500/10 via-sky-500/5 to-transparent p-4 flex flex-col justify-between min-w-0">
                 <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">🇮🇳</span>
-                      <div>
-                        <h3 className="font-bold text-sm text-(--foreground) leading-tight">Air Force Day 2026</h3>
-                        <p className="text-[0.65rem] text-sky-400 font-mono">25–31 Oct · Concluded</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-base shrink-0">🇮🇳</span>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-sm text-(--foreground) leading-tight truncate">Air Force Day 2026</h3>
+                        <p className="text-[0.65rem] text-sky-400 font-mono">25–30 Oct · Concluded</p>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
-                      CLOSED · 96% DELIVERED
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-zinc-800 text-zinc-300 border border-zinc-700 whitespace-nowrap shrink-0">
+                      CLOSED · {delPercent}% DELIVERED
                     </span>
                   </div>
 
@@ -920,29 +986,29 @@ export default function AdminOverviewPage() {
                     </div>
                     <div className="w-full h-2 rounded-full bg-black/40 overflow-hidden flex border border-white/5">
                       <div style={{ width: `${delPercent}%` }} className="h-full bg-emerald-500 transition-all duration-500" />
-                      <div style={{ width: `${100 - delPercent}%` }} className="h-full bg-sky-400 transition-all duration-500" />
+                      <div style={{ width: `${Math.max(0, 100 - delPercent)}%` }} className="h-full bg-sky-400 transition-all duration-500" />
                     </div>
                   </div>
 
                   {/* Quantitative Stats */}
                   <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-(--line) text-center">
-                    <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-2">
-                      <div className="text-[10px] text-emerald-400 uppercase font-bold">Delivered</div>
-                      <div className="text-base font-black text-emerald-400 font-mono mt-0.5">{delivered}</div>
+                    <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-2 min-w-0">
+                      <div className="text-[10px] text-emerald-400 uppercase font-bold truncate">Delivered</div>
+                      <div className="text-base font-black text-emerald-400 font-mono tabular-nums mt-0.5">{delivered}</div>
                     </div>
-                    <div className="rounded-lg bg-sky-500/10 border border-sky-500/20 p-2">
-                      <div className="text-[10px] text-sky-400 uppercase font-bold">In-Transit</div>
-                      <div className="text-base font-black text-sky-400 font-mono mt-0.5">{dispatched}</div>
+                    <div className="rounded-lg bg-sky-500/10 border border-sky-500/20 p-2 min-w-0">
+                      <div className="text-[10px] text-sky-400 uppercase font-bold truncate">In-Transit</div>
+                      <div className="text-base font-black text-sky-400 font-mono tabular-nums mt-0.5">{dispatched}</div>
                     </div>
-                    <div className="rounded-lg bg-zinc-800/40 border border-zinc-700/50 p-2">
-                      <div className="text-[10px] text-zinc-400 uppercase font-bold">Pending</div>
-                      <div className="text-base font-black text-zinc-400 font-mono mt-0.5">{pending}</div>
+                    <div className="rounded-lg bg-zinc-800/40 border border-zinc-700/50 p-2 min-w-0">
+                      <div className="text-[10px] text-zinc-400 uppercase font-bold truncate">Pending</div>
+                      <div className="text-base font-black text-zinc-400 font-mono tabular-nums mt-0.5">{pending}</div>
                     </div>
                   </div>
 
                   <div className="mt-3 text-[11px] text-(--muted) flex items-center justify-between">
                     <span>Active Couriers:</span>
-                    <span className="font-semibold text-white">Delhivery (307) · DTDC (3) · Post (3)</span>
+                    <span className="font-semibold text-(--foreground)">Delhivery (307) · DTDC (3) · Post (3)</span>
                   </div>
                 </div>
 
@@ -950,7 +1016,7 @@ export default function AdminOverviewPage() {
                   href={ev?.eventId ? `/admin/medals?eventId=${ev.eventId}` : "/admin/medals"}
                   className="mt-4 block w-full text-center py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-bold text-xs transition-colors"
                 >
-                  View IAF Medals Archive (313 Total) →
+                  View IAF Medals Archive ({total} Total) →
                 </Link>
               </div>
             );

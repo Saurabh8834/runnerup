@@ -227,7 +227,7 @@ export function AdminPagination({
               onPageSizeChange(val);
             }}
             disabled={loading}
-            className="input h-7 px-2 py-0 text-xs font-semibold bg-[var(--panel-soft)] border-[var(--line)] text-[var(--foreground)] rounded-lg cursor-pointer hover:border-amber-400/50 transition-colors"
+            className="input !w-auto h-7 px-2 py-0 text-xs font-semibold bg-[var(--panel-soft)] border-[var(--line)] text-[var(--foreground)] rounded-lg cursor-pointer hover:border-amber-400/50 transition-colors"
           >
             {pageSizeOptions.map((sz) => (
               <option key={sz} value={sz}>
@@ -239,7 +239,7 @@ export function AdminPagination({
       </div>
 
       {/* ── Right: Page Navigation Buttons ── */}
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         {/* First Page */}
         <button
           type="button"
@@ -325,7 +325,7 @@ export function AdminPagination({
               value={safePage}
               onChange={(e) => onPageChange(Number(e.target.value))}
               disabled={loading}
-              className="input h-7 px-1.5 py-0 text-xs font-mono font-semibold bg-[var(--panel-soft)] border-[var(--line)] text-[var(--foreground)] rounded-lg cursor-pointer"
+              className="input !w-auto h-7 px-1.5 py-0 text-xs font-mono font-semibold bg-[var(--panel-soft)] border-[var(--line)] text-[var(--foreground)] rounded-lg cursor-pointer"
             >
               {Array.from({ length: totalPages }, (_, i) => i + 1).map((pn) => (
                 <option key={pn} value={pn}>

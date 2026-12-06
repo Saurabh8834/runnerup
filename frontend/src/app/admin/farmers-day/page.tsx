@@ -401,8 +401,8 @@ export default function AdminFarmersDayPage() {
             </div>
           </AdminEmpty>
         ) : (
-          <div className="admin-table-wrap">
-            <table className="admin-table">
+          <div className="table-wrap table-scroll">
+            <table className="table-clean min-w-[720px]">
               <thead>
                 <tr>
                   <th>Runner</th>
@@ -416,7 +416,7 @@ export default function AdminFarmersDayPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    <td>
+                    <td className="strong">
                       <div className="font-semibold text-(--foreground) flex items-center gap-1.5">
                         <CustomerStatusDot
                           isPaid={
@@ -427,7 +427,7 @@ export default function AdminFarmersDayPage() {
                         />
                         <span>{r.user?.name}</span>
                       </div>
-                      <div className="text-xs text-(--muted)">{r.user?.email}</div>
+                      <div className="text-xs font-normal text-(--muted) pl-4.5">{r.user?.email}</div>
                     </td>
                     <td>
                       <div className="font-mono font-bold text-xs text-amber-400">{r.bibNumber}</div>

@@ -85,6 +85,8 @@ export async function resilientFetch(path: string, init: ResilientFetchOptions =
   }
 
   const perCandidateTimeoutMs = init.timeoutMs ?? 15000;
+  const method = (init.method ?? "GET").toUpperCase();
+  const isMutation = method !== "GET" && method !== "HEAD";
   let lastError: unknown = null;
   let lastResponse: Response | null = null;
 
@@ -92,6 +94,7 @@ export async function resilientFetch(path: string, init: ResilientFetchOptions =
     const candidateUrl = candidates[i];
     const controller = new AbortController();
     let callerAbortListener: (() => void) | null = null;
+    let timedOut = false;
 
     if (init.signal) {
       if (init.signal.aborted) {
@@ -103,6 +106,7 @@ export async function resilientFetch(path: string, init: ResilientFetchOptions =
     }
 
     const timer = setTimeout(() => {
+      timedOut = true;
       controller.abort();
     }, perCandidateTimeoutMs);
 
@@ -122,7 +126,10 @@ export async function resilientFetch(path: string, init: ResilientFetchOptions =
       lastResponse = res;
     } catch (err) {
       lastError = err;
-      // Continue to next candidate
+      // Do not replay timed-out mutations across fallback backends
+      if (timedOut && isMutation) {
+        break;
+      }
     } finally {
       clearTimeout(timer);
       if (callerAbortListener && init.signal) {
