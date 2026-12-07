@@ -1,23 +1,31 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { env } from "../config/env.js";
-import { isCloudinaryConfigured, uploadImageToCloudinary } from "./cloudinary.service.js";
+import sharp from "sharp";
+import { isR2Configured, uploadBufferToR2 } from "./r2.service.js";
 import { logger } from "../utils/logger.js";
 
 const UPLOADS_ROOT = path.join(process.cwd(), "uploads");
+const MAX_IMAGE_DIMENSION = 1400;
+const WEBP_QUALITY = 82;
 
-/**
- * Ensure subfolder under uploads directory exists.
- */
 function ensureDir(dirPath: string) {
   if (!fs.existsSync(dirPath)) {
     fs.mkdirSync(dirPath, { recursive: true });
   }
 }
 
+function sanitizeSubfolder(subfolder: string): string {
+  const cleaned = subfolder
+    .replace(/^runnerup\/?/i, "")
+    .replace(/[^a-zA-Z0-9/_-]/g, "")
+    .replace(/\.\./g, "")
+    .replace(/^\/+|\/+$/g, "");
+  return cleaned || "proofs";
+}
+
 /**
- * Returns the public base URL for static uploads (Cloudflare tunnel canonical).
+ * Returns the public base URL for static local uploads (Cloudflare tunnel canonical).
  */
 export function getPublicUploadsBaseUrl(): string {
   if (process.env.API_PUBLIC_URL) {
@@ -29,14 +37,18 @@ export function getPublicUploadsBaseUrl(): string {
 
 export interface StoredImageResult {
   url: string;
-  provider: "local-cdn" | "cloudinary" | "direct-url";
+  provider: "r2" | "local-cdn" | "direct-url";
   bytes: number;
 }
 
-/**
- * Save a data:image/...;base64 URL safely to local disk and return the public URL.
- */
-export function saveBase64ImageLocally(dataUrl: string, subfolder = "proofs"): StoredImageResult {
+interface DecodedImage {
+  buffer: Buffer;
+  ext: string;
+  contentType: string;
+  isSvg: boolean;
+}
+
+function parseBase64DataUrl(dataUrl: string): DecodedImage {
   const cleanDataUrl = dataUrl.trim();
   const commaIdx = cleanDataUrl.indexOf(",");
   if (commaIdx === -1) {
@@ -47,24 +59,103 @@ export function saveBase64ImageLocally(dataUrl: string, subfolder = "proofs"): S
   const base64Data = cleanDataUrl.substring(commaIdx + 1).replace(/\s/g, "");
 
   let ext = ".jpg";
-  if (meta.includes("png")) ext = ".png";
-  else if (meta.includes("webp")) ext = ".webp";
-  else if (meta.includes("gif")) ext = ".gif";
-  else if (meta.includes("svg")) ext = ".svg";
-  else if (meta.includes("heic")) ext = ".heic";
+  let contentType = "image/jpeg";
+  let isSvg = false;
 
-  const targetDir = path.join(UPLOADS_ROOT, subfolder);
-  ensureDir(targetDir);
-
-  const randomHash = crypto.randomBytes(6).toString("hex");
-  const filename = `${subfolder}-${Date.now()}-${randomHash}${ext}`;
-  const targetFile = path.join(targetDir, filename);
+  if (meta.includes("png")) {
+    ext = ".png";
+    contentType = "image/png";
+  } else if (meta.includes("webp")) {
+    ext = ".webp";
+    contentType = "image/webp";
+  } else if (meta.includes("gif")) {
+    ext = ".gif";
+    contentType = "image/gif";
+  } else if (meta.includes("svg")) {
+    ext = ".svg";
+    contentType = "image/svg+xml";
+    isSvg = true;
+  } else if (meta.includes("heic")) {
+    ext = ".heic";
+    contentType = "image/heic";
+  } else if (meta.includes("avif")) {
+    ext = ".avif";
+    contentType = "image/avif";
+  }
 
   const buffer = Buffer.from(base64Data, "base64");
+  if (buffer.length === 0) {
+    throw new Error("Empty image buffer");
+  }
+
+  return { buffer, ext, contentType, isSvg };
+}
+
+/**
+ * Compress and resize raster images once using sharp (WebP, max 1400px) so R2/local
+ * assets are fast and lightweight without needing paid on-the-fly CDN transforms.
+ * Falls back to the original buffer if sharp cannot decode an exotic format.
+ */
+export async function optimizeImageBuffer(
+  buffer: Buffer,
+  fallbackExt = ".jpg",
+  fallbackContentType = "image/jpeg",
+): Promise<{ buffer: Buffer; ext: string; contentType: string }> {
+  if (fallbackExt === ".svg") {
+    return { buffer, ext: fallbackExt, contentType: fallbackContentType };
+  }
+
+  try {
+    const optimized = await sharp(buffer, { failOn: "none" })
+      .rotate()
+      .resize({
+        width: MAX_IMAGE_DIMENSION,
+        height: MAX_IMAGE_DIMENSION,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .webp({ quality: WEBP_QUALITY })
+      .toBuffer();
+
+    return {
+      buffer: optimized,
+      ext: ".webp",
+      contentType: "image/webp",
+    };
+  } catch (err) {
+    logger.warn("[Storage] sharp optimization failed, keeping original image bytes", {
+      error: err instanceof Error ? err.message : String(err),
+      fallbackContentType,
+    });
+    return {
+      buffer,
+      ext: fallbackExt,
+      contentType: fallbackContentType,
+    };
+  }
+}
+
+function buildObjectFilename(subfolder: string, ext: string): string {
+  const randomHash = crypto.randomBytes(6).toString("hex");
+  const slugPrefix = subfolder.replace(/\//g, "-");
+  return `${slugPrefix}-${Date.now()}-${randomHash}${ext}`;
+}
+
+function saveBufferLocally(
+  buffer: Buffer,
+  subfolder: string,
+  ext: string,
+): StoredImageResult {
+  const safeSubfolder = sanitizeSubfolder(subfolder);
+  const targetDir = path.join(UPLOADS_ROOT, safeSubfolder);
+  ensureDir(targetDir);
+
+  const filename = buildObjectFilename(safeSubfolder, ext);
+  const targetFile = path.join(targetDir, filename);
   fs.writeFileSync(targetFile, buffer);
 
   const baseUrl = getPublicUploadsBaseUrl();
-  const publicUrl = `${baseUrl}/uploads/${subfolder}/${filename}`;
+  const publicUrl = `${baseUrl}/uploads/${safeSubfolder}/${filename}`;
 
   logger.info(`[Storage] Saved image locally: ${filename} (${buffer.length} bytes) -> ${publicUrl}`);
 
@@ -76,14 +167,24 @@ export function saveBase64ImageLocally(dataUrl: string, subfolder = "proofs"): S
 }
 
 /**
- * Process and store an uploaded image safely.
- * Prioritizes local disk + Cloudflare CDN to avoid Cloudinary quota exhaustion and upcoming Oct 31st cutoff.
+ * Save a data:image/...;base64 URL safely to local disk and return the public URL.
+ */
+export function saveBase64ImageLocally(dataUrl: string, subfolder = "proofs"): StoredImageResult {
+  const decoded = parseBase64DataUrl(dataUrl);
+  return saveBufferLocally(decoded.buffer, subfolder, decoded.ext);
+}
+
+/**
+ * Process and store an uploaded image safely without interrupting live users:
+ * 1. Remote http(s) URLs pass through directly.
+ * 2. Compresses raster images once with sharp (WebP <= 1400px).
+ * 3. Uploads to Cloudflare R2 when configured (0 egress fees, persistent across deploys).
+ * 4. Falls back to sharp-compressed local disk (/uploads).
  */
 export async function processAndStoreImage(
   filePayload: string,
-  subfolder = "proofs"
+  subfolder = "proofs",
 ): Promise<StoredImageResult> {
-  // If already a remote HTTPS URL (e.g., Strava, Garmin, external CDN), return directly
   if (filePayload.startsWith("https://") || filePayload.startsWith("http://")) {
     return {
       url: filePayload,
@@ -92,22 +193,35 @@ export async function processAndStoreImage(
     };
   }
 
-  // 1. Prioritize Cloudinary so uploads persist permanently across all server redeploys and restarts
-  if (isCloudinaryConfigured()) {
+  const cleanSubfolder = sanitizeSubfolder(subfolder);
+  const decoded = parseBase64DataUrl(filePayload);
+  const processed = decoded.isSvg
+    ? { buffer: decoded.buffer, ext: decoded.ext, contentType: decoded.contentType }
+    : await optimizeImageBuffer(decoded.buffer, decoded.ext, decoded.contentType);
+
+  // 1. Primary: Cloudflare R2 (when R2_* env vars are configured)
+  if (isR2Configured()) {
     try {
-      const uploaded = await uploadImageToCloudinary(filePayload, `runnerup/${subfolder}`);
+      const filename = buildObjectFilename(cleanSubfolder, processed.ext);
+      const key = `${cleanSubfolder}/${filename}`;
+      const uploaded = await uploadBufferToR2({
+        buffer: processed.buffer,
+        key,
+        contentType: processed.contentType,
+      });
+      logger.info(`[Storage] Uploaded image to Cloudflare R2: ${key} (${uploaded.bytes} bytes)`);
       return {
-        url: uploaded.secure_url,
-        provider: "cloudinary",
+        url: uploaded.url,
+        provider: "r2",
         bytes: uploaded.bytes,
       };
     } catch (err) {
-      logger.warn("[Storage] Cloudinary upload failed, falling back to permanent local storage", {
+      logger.warn("[Storage] Cloudflare R2 upload failed, falling back seamlessly to local storage", {
         error: err instanceof Error ? err.message : String(err),
       });
     }
   }
 
-  // Default & Fallback: High-speed local disk storage with 30-day edge cache
-  return saveBase64ImageLocally(filePayload, subfolder);
+  // 2. Fallback: sharp-compressed local disk storage served via /uploads
+  return saveBufferLocally(processed.buffer, cleanSubfolder, processed.ext);
 }

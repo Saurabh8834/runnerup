@@ -1,7 +1,7 @@
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/clerk-auth.js";
 import { processAndStoreImage } from "../services/storage.service.js";
-import { isCloudinaryConfigured } from "../services/cloudinary.service.js";
+import { isR2Configured } from "../services/r2.service.js";
 import { ApiError } from "../utils/api-error.js";
 import { logger } from "../utils/logger.js";
 import { validateBody } from "../utils/validate.js";
@@ -44,10 +44,12 @@ export async function uploadProofImage(request: AuthenticatedRequest, response: 
 }
 
 export async function uploadConfig(_request: AuthenticatedRequest, response: Response) {
+  const r2 = isR2Configured();
   response.json({
     data: {
-      storage: "local-cloudflare-cdn",
-      cloudinary: isCloudinaryConfigured(),
+      storage: r2 ? "cloudflare-r2" : "local-cloudflare-cdn",
+      r2,
+      cloudinary: false,
       maxDataUrlChars: MAX_DATA_URL_CHARS,
       accepted: ["image/jpeg", "image/png", "image/webp", "image/heic"],
     },

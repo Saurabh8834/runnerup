@@ -31,7 +31,7 @@ export default function ProofConfirmationPreviewPage() {
     finishTime: "38m 50s",
     sourceApp: "Strava",
     submittedAt: "10 Nov 2026, 10:29 AM",
-    imageUrl: "https://res.cloudinary.com/gpy6aiwy/image/upload/v1794330290/runnerup/proofs/olfughn0slypcdw4u0bd.jpg",
+    imageUrl: "https://media.runnerup.in/proofs/cmxdcak3p01sxry0116bhrecr.webp",
   };
 
   return (

@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import type { HomeMoment } from "../../lib/events-api";

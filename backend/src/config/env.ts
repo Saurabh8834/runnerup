@@ -116,33 +116,6 @@ function normalizeResendFrom(raw: string | undefined): string {
   return fallback;
 }
 
-function parseCloudinaryConfig() {
-  const directName = readEnv("CLOUDINARY_CLOUD_NAME");
-  const directKey = readEnv("CLOUDINARY_API_KEY");
-  const directSecret = readEnv("CLOUDINARY_API_SECRET");
-  if (directName && directKey && directSecret) {
-    return { cloudName: directName, apiKey: directKey, apiSecret: directSecret };
-  }
-  const cloudinaryUrl = readEnv("CLOUDINARY_URL");
-  if (cloudinaryUrl && cloudinaryUrl.startsWith("cloudinary://")) {
-    try {
-      const parsed = new URL(cloudinaryUrl);
-      return {
-        cloudName: parsed.hostname,
-        apiKey: parsed.username,
-        apiSecret: parsed.password,
-      };
-    } catch {}
-  }
-  return {
-    cloudName: directName,
-    apiKey: directKey,
-    apiSecret: directSecret,
-  };
-}
-
-const cloudinaryConfig = parseCloudinaryConfig();
-
 export const env = {
   port: Number(process.env.PORT ?? 4000),
   frontendUrl: configuredFrontendOrigins[0] ?? "https://runnerup.in",
@@ -154,9 +127,12 @@ export const env = {
   resendApiKey: readEnv("RESEND_API_KEY"),
   resendFromEmail: normalizeResendFrom(process.env.RESEND_FROM_EMAIL),
   resendReplyToEmail: readEnv("RESEND_REPLY_TO", "runnerupofficials@gmail.com"),
-  cloudinaryCloudName: cloudinaryConfig.cloudName,
-  cloudinaryApiKey: cloudinaryConfig.apiKey,
-  cloudinaryApiSecret: cloudinaryConfig.apiSecret,
+  r2AccountId: readEnv("R2_ACCOUNT_ID"),
+  r2AccessKeyId: readEnv("R2_ACCESS_KEY_ID"),
+  r2SecretAccessKey: readEnv("R2_SECRET_ACCESS_KEY"),
+  r2BucketName: readEnv("R2_BUCKET_NAME"),
+  r2PublicUrl: readEnv("R2_PUBLIC_URL").replace(/\/+$/, ""),
+  r2Endpoint: readEnv("R2_ENDPOINT").replace(/\/+$/, ""),
   /** When true, proof approve auto-generates + emails certificate. */
   certificateAutoSend:
     readEnv("CERTIFICATE_AUTO_SEND", "true").toLowerCase() !== "false",

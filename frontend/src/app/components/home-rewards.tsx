@@ -1,5 +1,3 @@
-"use client";
-
 import { Award, CheckCircle2, FileBadge, Gift, Medal, Package, Shirt, Sparkles, Trophy, Truck } from "lucide-react";
 import Link from "next/link";
 

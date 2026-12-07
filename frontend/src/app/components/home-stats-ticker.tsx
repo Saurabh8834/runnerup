@@ -1,5 +1,3 @@
-"use client";
-
 import { Award, ShieldCheck, Star, Users } from "lucide-react";
 
 const stats = [

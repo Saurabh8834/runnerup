@@ -92,20 +92,14 @@ export function validateImageFile(file: File): { valid: boolean; error?: string 
 }
 
 /**
- * Adds Cloudinary delivery optimizations (f_auto, q_auto, width limit) to any Cloudinary image URL.
- * Drops bandwidth usage by 80-90% when images are served from Cloudinary.
+ * Normalizes legacy local upload URLs to the public API host.
+ * R2 assets are already pre-optimized to WebP on upload via sharp.
  */
-export function optimizeCloudinaryUrl(url?: string | null, maxWidth = 800): string {
+export function optimizeCloudinaryUrl(url?: string | null, _maxWidth = 800): string {
   if (!url) return "";
   let normalized = url;
   if (normalized.includes("127.0.0.1:4000") || normalized.includes("localhost:4000")) {
     normalized = normalized.replace(/^http:\/\/(127\.0\.0\.1|localhost):4000/, "https://api.runnerup.in");
   }
-  if (!normalized.includes("res.cloudinary.com") || normalized.includes("/f_auto")) {
-    return normalized;
-  }
-  return normalized.replace(
-    "/image/upload/",
-    `/image/upload/f_auto,q_auto,w_${maxWidth},c_limit/`
-  );
+  return normalized;
 }

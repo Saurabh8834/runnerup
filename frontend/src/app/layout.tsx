@@ -211,15 +211,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        {/* Preload critical LCP Hero Medal Image for instant paint */}
-        <link
-          rel="preload"
-          as="image"
-          href="/images/cancer-awareness-medal-front.webp"
-          type="image/webp"
-          fetchPriority="high"
-        />
         {/* Preconnect to external origins to reduce latency */}
+        <link rel="preconnect" href="https://media.runnerup.in" />
+        <link rel="dns-prefetch" href="https://media.runnerup.in" />
         <link rel="preconnect" href="https://img.clerk.com" />
         <link rel="dns-prefetch" href="https://img.clerk.com" />
         <link rel="preconnect" href="https://connect.facebook.net" />
@@ -288,10 +282,6 @@ export default function RootLayout({
         </ThemeProvider>
         <Analytics />
         <MetaPixel />
-        <Script
-          src="https://checkout.razorpay.com/v1/checkout.js"
-          strategy="lazyOnload"
-        />
       </body>
     </html>
   );

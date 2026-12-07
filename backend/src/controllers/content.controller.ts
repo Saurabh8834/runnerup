@@ -3,7 +3,6 @@ import { prisma } from "../lib/prisma.js";
 import type { AuthenticatedRequest } from "../middleware/clerk-auth.js";
 import { writeAdminAudit } from "../services/admin-audit.service.js";
 import { ensureDefaultSiteContent } from "../services/content.service.js";
-import { isCloudinaryConfigured, uploadImageToCloudinary } from "../services/cloudinary.service.js";
 import { processAndStoreImage } from "../services/storage.service.js";
 import { ApiError } from "../utils/api-error.js";
 import { memoryCache } from "../utils/cache.js";

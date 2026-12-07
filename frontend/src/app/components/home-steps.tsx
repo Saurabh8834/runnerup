@@ -1,5 +1,3 @@
-"use client";
-
 import { Award, CheckCircle2, ChevronRight, FileBadge, Gift, MapPinned, Smartphone, Trophy, Upload, Zap } from "lucide-react";
 
 const steps = [
