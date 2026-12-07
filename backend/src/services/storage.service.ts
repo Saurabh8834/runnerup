@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import sharp from "sharp";
 import { isR2Configured, uploadBufferToR2 } from "./r2.service.js";
 import { logger } from "../utils/logger.js";
 
@@ -106,6 +105,7 @@ export async function optimizeImageBuffer(
   }
 
   try {
+    const { default: sharp } = await import("sharp");
     const optimized = await sharp(buffer, { failOn: "none" })
       .rotate()
       .resize({

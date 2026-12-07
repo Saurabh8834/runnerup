@@ -2,6 +2,9 @@
   "name": "runnerup",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "postinstall": "npm --prefix backend run postinstall",
     "build": "npm --prefix backend install && npm --prefix backend run build",
