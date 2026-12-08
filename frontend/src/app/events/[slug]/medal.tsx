@@ -419,7 +419,7 @@ export function Medal3DViewer({
               <img
                 src={backImg}
                 alt={`${eventName} - Back Crest Official Medal`}
-                fetchPriority="high"
+                loading="lazy"
                 decoding="async"
                 onError={handleBackError}
                 className={`w-full h-auto ${sizeConfig.maxH} object-contain select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.68)] filter brightness-105 contrast-[1.03] transition-all`}

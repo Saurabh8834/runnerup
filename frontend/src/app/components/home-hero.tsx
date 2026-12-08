@@ -294,8 +294,7 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                           <img
                             src={cancerImages.front}
                             alt="Cancer Awareness Finisher Medal - Front"
-                            fetchPriority="high"
-                            loading="eager"
+                            loading="lazy"
                             decoding="async"
                             className="h-full w-auto max-h-[265px] object-contain drop-shadow-[0_20px_45px_rgba(168,85,247,0.45)] select-none scale-[1.04] transition-transform duration-300"
                           />
@@ -500,7 +499,7 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                           <img
                             src="/images/iaf-medal-front.webp"
                             alt="Indian Air Force Day Finisher Medal - Front"
-                            loading="eager"
+                            loading="lazy"
                             decoding="async"
                             className="h-full w-auto max-h-[305px] object-contain drop-shadow-[0_20px_45px_rgba(250,204,21,0.45)] select-none scale-[1.08] transition-transform duration-300"
                           />
@@ -515,7 +514,7 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                           <img
                             src="/images/iaf-medal-back.webp"
                             alt="Indian Air Force Day Finisher Medal - Back"
-                            loading="eager"
+                            loading="lazy"
                             decoding="async"
                             className="h-full w-auto max-h-[305px] object-contain drop-shadow-[0_20px_45px_rgba(250,204,21,0.45)] select-none scale-[1.08] transition-transform duration-300"
                           />

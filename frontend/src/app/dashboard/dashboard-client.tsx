@@ -1397,6 +1397,8 @@ export function DashboardClient() {
                                   <img
                                     src={reg.proofUpload.activityImageUrl}
                                     alt="Activity Proof"
+                                    loading="lazy"
+                                    decoding="async"
                                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
                                   />
                                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[0.65rem] font-black uppercase tracking-wider gap-1">
@@ -2146,7 +2148,7 @@ export function DashboardClient() {
               <X className="h-5 w-5" />
             </button>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={lightboxImage} alt="Activity Proof" className="max-h-[85vh] w-auto object-contain rounded-xl" />
+            <img src={lightboxImage} alt="Activity Proof" decoding="async" className="max-h-[85vh] w-auto object-contain rounded-xl" />
           </div>
         </div>
       )}

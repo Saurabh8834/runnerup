@@ -44,10 +44,10 @@ function ToastContainer({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: nu
         <div
           key={t.id}
           className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg text-sm font-medium min-w-[260px] max-w-sm ${t.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/40 dark:bg-emerald-950/60 dark:text-emerald-300"
-              : t.type === "error"
-                ? "border-red-200 bg-red-50 text-red-800 dark:border-red-800/40 dark:bg-red-950/60 dark:text-red-300"
-                : "border-[var(--line)] bg-[var(--panel)] text-[var(--foreground)]"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/40 dark:bg-emerald-950/60 dark:text-emerald-300"
+            : t.type === "error"
+              ? "border-red-200 bg-red-50 text-red-800 dark:border-red-800/40 dark:bg-red-950/60 dark:text-red-300"
+              : "border-[var(--line)] bg-[var(--panel)] text-[var(--foreground)]"
             }`}
         >
           <span className="mt-0.5 shrink-0">
@@ -98,6 +98,7 @@ function ProofThumbnail({
   onUpload: (file: File) => void;
 }) {
   const [loadFailed, setLoadFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const optimizedUrl = optimizeCloudinaryUrl(url, 600);
   const fullUrl = optimizeCloudinaryUrl(url, 1600);
 
@@ -140,14 +141,21 @@ function ProofThumbnail({
 
   return (
     <div className="relative group rounded-xl overflow-hidden border border-[var(--line)] bg-zinc-950/70 flex-1 min-h-[180px] max-h-[260px] flex items-center justify-center">
+      {!loaded ? (
+        <div aria-hidden className="absolute inset-0 animate-pulse bg-white/5" />
+      ) : null}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         alt="GPS proof screenshot"
-        className="max-h-full max-w-full object-contain cursor-pointer transition-transform duration-200 group-hover:scale-105"
+        className={`max-h-full max-w-full object-contain cursor-pointer transition-all duration-200 group-hover:scale-105 ${
+          loaded ? "opacity-100" : "opacity-0"
+        }`}
         src={optimizedUrl}
         onClick={() => onZoom(fullUrl)}
+        onLoad={() => setLoaded(true)}
         onError={() => setLoadFailed(true)}
         loading="lazy"
+        decoding="async"
       />
       <button
         type="button"
@@ -362,6 +370,7 @@ function LightboxModal({
         <img
           src={url}
           alt="GPS proof preview"
+          decoding="async"
           className="max-h-[85vh] w-auto object-contain mx-auto"
         />
       </div>
@@ -881,8 +890,8 @@ export default function AdminProofsPage() {
                 type="button"
                 onClick={() => setStatusFilter("ALL")}
                 className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${statusFilter === "ALL"
-                    ? "bg-[var(--panel)] text-[var(--foreground)] shadow-xs font-bold"
-                    : "text-[var(--muted)] hover:text-[var(--foreground)]"
+                  ? "bg-[var(--panel)] text-[var(--foreground)] shadow-xs font-bold"
+                  : "text-[var(--muted)] hover:text-[var(--foreground)]"
                   }`}
               >
                 <span>All Paid</span>
@@ -895,8 +904,8 @@ export default function AdminProofsPage() {
                 type="button"
                 onClick={() => setStatusFilter("APPROVED")}
                 className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${statusFilter === "APPROVED"
-                    ? "bg-[var(--panel)] text-[var(--foreground)] shadow-xs font-bold"
-                    : "text-[var(--muted)] hover:text-[var(--foreground)]"
+                  ? "bg-[var(--panel)] text-[var(--foreground)] shadow-xs font-bold"
+                  : "text-[var(--muted)] hover:text-[var(--foreground)]"
                   }`}
               >
                 <span>Approved</span>
@@ -909,8 +918,8 @@ export default function AdminProofsPage() {
                 type="button"
                 onClick={() => setStatusFilter("NOT_SUBMITTED")}
                 className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${statusFilter === "NOT_SUBMITTED"
-                    ? "bg-[var(--panel)] text-[var(--foreground)] shadow-xs font-bold"
-                    : "text-[var(--muted)] hover:text-[var(--foreground)]"
+                  ? "bg-[var(--panel)] text-[var(--foreground)] shadow-xs font-bold"
+                  : "text-[var(--muted)] hover:text-[var(--foreground)]"
                   }`}
               >
                 <span>⚠️ Unsubmitted</span>
@@ -923,8 +932,8 @@ export default function AdminProofsPage() {
                 type="button"
                 onClick={() => setStatusFilter("SUBMITTED")}
                 className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${statusFilter === "SUBMITTED"
-                    ? "bg-[var(--panel)] text-[var(--foreground)] shadow-xs font-bold"
-                    : "text-[var(--muted)] hover:text-[var(--foreground)]"
+                  ? "bg-[var(--panel)] text-[var(--foreground)] shadow-xs font-bold"
+                  : "text-[var(--muted)] hover:text-[var(--foreground)]"
                   }`}
               >
                 <span>Pending Review</span>
@@ -937,8 +946,8 @@ export default function AdminProofsPage() {
                 type="button"
                 onClick={() => setStatusFilter("REJECTED")}
                 className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${statusFilter === "REJECTED"
-                    ? "bg-[var(--panel)] text-[var(--foreground)] shadow-xs font-bold"
-                    : "text-[var(--muted)] hover:text-[var(--foreground)]"
+                  ? "bg-[var(--panel)] text-[var(--foreground)] shadow-xs font-bold"
+                  : "text-[var(--muted)] hover:text-[var(--foreground)]"
                   }`}
               >
                 <span>Rejected</span>
@@ -1182,13 +1191,13 @@ export default function AdminProofsPage() {
                                 <div className="flex flex-wrap items-center gap-2 text-xs">
                                   {/* Digital Bib Status */}
                                   <span className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${isBibDownloaded
-                                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                                      : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                                    : "border-amber-500/30 bg-amber-500/10 text-amber-300"
                                     }`}>
                                     🎽 Bib: #{row.bibNumber}
                                     <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${isBibDownloaded
-                                        ? "bg-emerald-500/30 text-emerald-200"
-                                        : "bg-amber-500/20 text-amber-300"
+                                      ? "bg-emerald-500/30 text-emerald-200"
+                                      : "bg-amber-500/20 text-amber-300"
                                       }`}>
                                       {isBibDownloaded ? "📥 Downloaded" : "⏳ Not Downloaded"}
                                     </span>
@@ -1197,13 +1206,13 @@ export default function AdminProofsPage() {
                                   {/* Certificate Status */}
                                   {isCancerRow || currentStatus === "APPROVED" ? (
                                     <span className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${isCertDownloaded
-                                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                                        : "border-sky-500/30 bg-sky-500/10 text-sky-300"
+                                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                                      : "border-sky-500/30 bg-sky-500/10 text-sky-300"
                                       }`}>
                                       <Award className="h-3 w-3" /> Certificate
                                       <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${isCertDownloaded
-                                          ? "bg-emerald-500/30 text-emerald-200"
-                                          : "bg-sky-500/20 text-sky-300"
+                                        ? "bg-emerald-500/30 text-emerald-200"
+                                        : "bg-sky-500/20 text-sky-300"
                                         }`}>
                                         {isCertDownloaded ? "📥 Downloaded" : "⏳ Ready"}
                                       </span>

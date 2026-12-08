@@ -1075,6 +1075,8 @@ export default function AdminMedalDispatchPage() {
                       <img
                         src={optimizeCloudinaryUrl(activeItem.proofUpload.activityImageUrl, 600)}
                         alt="GPS Proof screenshot"
+                        loading="lazy"
+                        decoding="async"
                         className="max-h-48 w-full object-contain bg-black"
                       />
                     </div>

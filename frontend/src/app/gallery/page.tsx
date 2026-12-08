@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { PageShell } from "../components/app-shell";
 import { GalleryClient } from "./gallery-client";
+import { fetchGalleryContent } from "../../lib/events-api";
+import type { GalleryItem } from "../data/gallery";
 
-export const dynamic = "force-static";
+export const revalidate = 300;
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://runnerup.in";
 
@@ -45,11 +47,25 @@ export const metadata: Metadata = {
   },
 };
 
-export default function GalleryPage() {
+export default async function GalleryPage() {
+  const rows = await fetchGalleryContent().catch(() => null);
+  const initialItems: GalleryItem[] | undefined =
+    rows && rows.length > 0
+      ? rows.map((row) => ({
+          id: row.id,
+          title: row.title,
+          event: row.event,
+          location: row.location,
+          date: row.date,
+          category: (row.category as GalleryItem["category"]) || "Community",
+          image: row.image,
+        }))
+      : undefined;
+
   return (
     <PageShell>
       <div className="relative min-w-0 bg-[#fbf6ee]">
-        <GalleryClient />
+        <GalleryClient initialItems={initialItems} />
       </div>
     </PageShell>
   );

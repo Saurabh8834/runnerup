@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useInView } from "framer-motion";
 import { Camera, Heart, Loader2, MapPin, Sparkles, Trophy, Upload, X, ArrowRight, Award } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -68,26 +68,29 @@ function GalleryCard({
   index: number;
   onOpen: (item: GalleryItem) => void;
 }) {
-  const reduce = useReducedMotion();
+  const [loaded, setLoaded] = useState(false);
 
   return (
-    <motion.button
+    <button
       type="button"
       onClick={() => onOpen(item)}
-      initial={false}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-6%" }}
-      transition={{ duration: 0.45, delay: Math.min(index * 0.05, 0.3), ease: [0.22, 1, 0.36, 1] }}
-      whileHover={reduce ? undefined : { y: -6 }}
-      className="group relative w-full overflow-hidden rounded-3xl border border-[#90aead]/20 bg-[#172c34] text-left shadow-2xl transition-all duration-300 hover:border-[#e64833] hover:shadow-[0_12px_40px_rgba(230,72,51,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e64833]"
+      className="group relative w-full overflow-hidden rounded-3xl border border-[#90aead]/20 bg-[#172c34] text-left shadow-2xl transition-all duration-300 hover:-translate-y-1.5 hover:border-[#e64833] hover:shadow-[0_12px_40px_rgba(230,72,51,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e64833] cursor-pointer"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#14242a] sm:aspect-[3/4]">
+        {!loaded ? (
+          <div aria-hidden className="absolute inset-0 animate-pulse bg-[#1c3540]" />
+        ) : null}
         <Image
           alt={item.title}
           src={item.image}
           fill
+          loading={index < 4 ? "eager" : "lazy"}
+          decoding="async"
+          onLoad={() => setLoaded(true)}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-          className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+          className={`object-cover transition-all duration-500 ease-out group-hover:scale-105 ${
+            loaded ? "opacity-100" : "opacity-0"
+          }`}
         />
         <div
           aria-hidden
@@ -111,7 +114,7 @@ function GalleryCard({
           </p>
         </div>
       </div>
-    </motion.button>
+    </button>
   );
 }
 
@@ -475,14 +478,19 @@ function ensureSvgPath(src: string): string {
   return src;
 }
 
-export function GalleryClient() {
-  const reduce = useReducedMotion();
+export function GalleryClient({ initialItems }: { initialItems?: GalleryItem[] }) {
   const [category, setCategory] = useState<GalleryCategory>("All");
   const [active, setActive] = useState<GalleryItem | null>(null);
-  const [items, setItems] = useState<GalleryItem[]>(staticGalleryItems);
+  const [items, setItems] = useState<GalleryItem[]>(() =>
+    initialItems && initialItems.length > 0
+      ? initialItems.map((item) => ({ ...item, image: ensureSvgPath(item.image) }))
+      : staticGalleryItems,
+  );
   const [showSubmit, setShowSubmit] = useState(false);
+  const hasInitialItems = Boolean(initialItems && initialItems.length > 0);
 
   useEffect(() => {
+    if (hasInitialItems) return;
     let cancelled = false;
     void fetchGalleryContent().then((rows) => {
       if (cancelled || !rows || rows.length === 0) return;
@@ -501,7 +509,7 @@ export function GalleryClient() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hasInitialItems]);
 
   const filtered = useMemo(() => {
     if (category === "All") return items;

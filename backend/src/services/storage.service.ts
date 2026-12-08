@@ -5,8 +5,8 @@ import { isR2Configured, uploadBufferToR2 } from "./r2.service.js";
 import { logger } from "../utils/logger.js";
 
 const UPLOADS_ROOT = path.join(process.cwd(), "uploads");
-const MAX_IMAGE_DIMENSION = 1400;
-const WEBP_QUALITY = 82;
+const MAX_IMAGE_DIMENSION = 1200;
+const WEBP_QUALITY = 76;
 
 function ensureDir(dirPath: string) {
   if (!fs.existsSync(dirPath)) {
@@ -114,7 +114,7 @@ export async function optimizeImageBuffer(
         fit: "inside",
         withoutEnlargement: true,
       })
-      .webp({ quality: WEBP_QUALITY })
+      .webp({ quality: WEBP_QUALITY, effort: 4 })
       .toBuffer();
 
     return {
