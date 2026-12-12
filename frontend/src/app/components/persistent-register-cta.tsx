@@ -3,14 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Sparkles, Zap } from "lucide-react";
-import { useAuth } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
-import { authHeaders, getApiUrl } from "../../lib/api";
 
 export function PersistentRegisterCta() {
   const pathname = usePathname();
-  const { isSignedIn, getToken } = useAuth();
-  const [isPaidCustomer, setIsPaidCustomer] = useState(false);
   const [hasScrolled, setHasScrolled] = useState(false);
 
   useEffect(() => {
@@ -21,76 +17,6 @@ export function PersistentRegisterCta() {
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-
-  // Always call all React hooks unconditionally to obey React Rules of Hooks
-  useEffect(() => {
-    if (!isSignedIn) {
-      setIsPaidCustomer(false);
-      return;
-    }
-
-    // Do NOT fire DB query on pages where CTA is never shown anyway
-    const isExcludedPage =
-      pathname === "/register" ||
-      pathname?.startsWith("/admin") ||
-      pathname?.startsWith("/dashboard") ||
-      pathname?.startsWith("/profile") ||
-      pathname?.startsWith("/certificates") ||
-      (pathname?.startsWith("/events/") && pathname !== "/events");
-
-    if (isExcludedPage) {
-      return;
-    }
-
-    // Check cached session state to eliminate repeated API queries across page navigations
-    if (typeof window !== "undefined") {
-      try {
-        if (sessionStorage.getItem("ru_user_has_paid") === "1") {
-          setIsPaidCustomer(true);
-          return;
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    let isMounted = true;
-    async function checkPaidStatus() {
-      try {
-        const token = await getToken();
-        if (!token || !isMounted) return;
-        const res = await fetch(getApiUrl("/api/users/me"), {
-          headers: authHeaders(token),
-        });
-        if (!res.ok) return;
-        const json = await res.json();
-        const registrations = json.data?.registrations ?? [];
-        const hasPaid = registrations.some(
-          (r: any) =>
-            r.status === "CONFIRMED" ||
-            r.status === "COMPLETED" ||
-            r.payment?.status === "PAID",
-        );
-        if (isMounted && hasPaid) {
-          setIsPaidCustomer(true);
-          if (typeof window !== "undefined") {
-            try {
-              sessionStorage.setItem("ru_user_has_paid", "1");
-            } catch {
-              // ignore
-            }
-          }
-        }
-      } catch {
-        // Silently keep default on network errors
-      }
-    }
-
-    void checkPaidStatus();
-    return () => {
-      isMounted = false;
-    };
-  }, [isSignedIn, getToken, pathname]);
 
   // Hide on athlete profile / dashboard, admin, certificates, and event detail pages
   const shouldHide =

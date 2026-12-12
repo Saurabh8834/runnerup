@@ -149,7 +149,7 @@ export function AboutClient() {
               </h1>
               <div className="mt-5 space-y-4 text-sm leading-7 text-(--muted) sm:text-base sm:leading-8 max-w-lg">
                 <p>
-                  RunnerUp was built for people who love running but don't always have a race nearby.
+                  RunnerUp was built for people who love running but don&apos;t always have a race nearby.
                 </p>
                 <p>
                   Choose an event, run wherever you are, upload your GPS activity, and earn a finish that actually means something. No complicated rules, no crowded start lines — just real effort, verified honestly.

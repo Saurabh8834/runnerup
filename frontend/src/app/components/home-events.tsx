@@ -136,14 +136,17 @@ function EventCard({ event, index }: { event: PublicEvent; index: number }) {
               loading={index < 3 ? "eager" : "lazy"}
               decoding="async"
               onError={() => {
-                if (isFarmersDay) {
-                  setImgSrc("/images/farmers-day-medal-card.png");
-                } else if (isKineticRun) {
-                  setImgSrc("/images/kinetic-run-medal-card.png");
-                } else if (isCancerAwareness) {
-                  setImgSrc("/images/cancer-awareness-medal-front.png");
+                const fallback = isFarmersDay
+                  ? "/images/farmers-day-medal-card.png"
+                  : isKineticRun
+                  ? "/images/kinetic-run-medal-card.png"
+                  : isCancerAwareness
+                  ? "/images/cancer-awareness-medal-front.png"
+                  : "/images/iaf-medal-front.png";
+                if (imgSrc !== fallback) {
+                  setImgSrc(fallback);
                 } else {
-                  setImgSrc("/images/iaf-medal-front.png");
+                  setImgFailed(true);
                 }
               }}
             />

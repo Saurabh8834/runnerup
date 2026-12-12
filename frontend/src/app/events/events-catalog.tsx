@@ -33,7 +33,7 @@ import {
   Copy,
   Check,
 } from "lucide-react";
-import { getApiUrl } from "../../lib/api";
+import { resilientFetch } from "../../lib/api";
 import { type ApiEvent, mapApiEventToPublic } from "../../lib/events-api";
 import {
   pastEvents as staticPastEvents,
@@ -203,14 +203,17 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
               loading={index < 3 ? "eager" : "lazy"}
               decoding="async"
               onError={() => {
-                if (isFarmersDay) {
-                  setImgSrc("/images/farmers-day-medal-card.png");
-                } else if (isKineticRun) {
-                  setImgSrc("/images/kinetic-run-medal-card.png");
-                } else if (isCancerAwareness) {
-                  setImgSrc("/images/cancer-awareness-medal-front.png");
+                const fallback = isFarmersDay
+                  ? "/images/farmers-day-medal-card.png"
+                  : isKineticRun
+                  ? "/images/kinetic-run-medal-card.png"
+                  : isCancerAwareness
+                  ? "/images/cancer-awareness-medal-front.png"
+                  : "/images/iaf-medal-front.png";
+                if (imgSrc !== fallback) {
+                  setImgSrc(fallback);
                 } else {
-                  setImgSrc("/images/iaf-medal-front.png");
+                  setImgFailed(true);
                 }
               }}
             />
@@ -604,7 +607,7 @@ function NextChallengeLaunchpad() {
     try {
       const isEmail = contact.includes("@");
       if (isEmail) {
-        await fetch(getApiUrl("/api/subscribers"), {
+        await resilientFetch("/api/subscribers", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: contact.trim().toLowerCase() }),
@@ -749,7 +752,7 @@ export function EventsCatalog() {
 
     async function load() {
       try {
-        const response = await fetch(getApiUrl("/api/events?group=true"));
+        const response = await resilientFetch("/api/events?group=true");
         if (!response.ok) return;
         const json = await response.json();
         const upcomingApi = ((json.data?.upcoming ?? []) as ApiEvent[]);

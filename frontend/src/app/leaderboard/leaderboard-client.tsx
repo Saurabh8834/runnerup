@@ -23,7 +23,7 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getApiUrl } from "../../lib/api";
+import { getApiUrl, resilientFetch } from "../../lib/api";
 import { publicEvents } from "../data/events";
 import { LeaderboardCountdown, LEADERBOARD_REVEAL_TIMESTAMP } from "./leaderboard-countdown";
 import cancerSnapshot from "@/data/cancer-leaderboard-snapshot.json";
@@ -419,7 +419,7 @@ export function LeaderboardClient({
   // Load list of events from backend
   const loadEvents = useCallback(async () => {
     try {
-      const response = await fetch(getApiUrl("/api/events"));
+      const response = await resilientFetch("/api/events");
       if (!response.ok) return;
       const json = await response.json();
       const list = (json.data ?? []) as Array<{

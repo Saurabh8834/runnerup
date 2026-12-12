@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUp, Check, CheckCircle2, Flame, Loader2, Mail, Send } 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";
-import { getApiUrl } from "../../lib/api";
+import { resilientFetch } from "../../lib/api";
 
 /* ─── Social SVGs ─── */
 function InstagramIcon() {
@@ -45,7 +45,7 @@ function NewsletterForm() {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(getApiUrl("/api/subscribers"), {
+      const res = await resilientFetch("/api/subscribers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: trimmed }),

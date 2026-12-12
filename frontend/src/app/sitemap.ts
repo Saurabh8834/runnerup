@@ -1,6 +1,6 @@
 import { MetadataRoute } from 'next';
 import { allPublicEvents } from './data/events';
-import { getApiUrl } from '../lib/api';
+import { fetchBackendJsonWithFallback } from '../lib/events-api';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://runnerup.in';
 
@@ -11,17 +11,8 @@ interface EventData {
 }
 
 async function getEvents(): Promise<EventData[]> {
-  try {
-    const url = getApiUrl('/api/events');
-    const response = await fetch(url, {
-      next: { revalidate: 3600 },
-    });
-    if (!response.ok) return [];
-    const data = await response.json();
-    return data.data || [];
-  } catch {
-    return [];
-  }
+  const json = await fetchBackendJsonWithFallback<{ data?: EventData[] }>('/api/events', 3600);
+  return json?.data || [];
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

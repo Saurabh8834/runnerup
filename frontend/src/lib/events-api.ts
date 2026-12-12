@@ -1,7 +1,42 @@
 import { cache } from "react";
-import { getApiUrl } from "./api";
+import { getApiUrl, RAILWAY_FALLBACK_URL } from "./api";
 import type { PublicEvent } from "../app/data/events";
 import { allPublicEvents, farmersDayEvent, getEventBySlug, IS_FARMERS_DAY_LIVE } from "../app/data/events";
+
+export async function fetchBackendJsonWithFallback<T>(
+  path: string,
+  revalidateSeconds = 300,
+  timeoutMs = 4500,
+): Promise<T | null> {
+  const cleanPath = path.startsWith("/") ? path : `/${path}`;
+  const primary = getApiUrl(cleanPath);
+  const candidates = [primary];
+  if (process.env.NODE_ENV === "production") {
+    const railwayUrl = `${RAILWAY_FALLBACK_URL}${cleanPath}`;
+    if (!candidates.includes(railwayUrl)) {
+      candidates.push(railwayUrl);
+    }
+  }
+
+  for (const url of candidates) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, {
+        next: { revalidate: revalidateSeconds },
+        signal: controller.signal,
+      });
+      if (response.ok) {
+        return (await response.json()) as T;
+      }
+    } catch {
+      // Try next backend candidate
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
 
 export type ApiEvent = {
   id: string;
@@ -196,18 +231,12 @@ export function mapApiEventToPublic(
 
 /** Server or client: fetch one event by slug, fallback to static catalog. */
 export const fetchEventBySlug = cache(async function fetchEventBySlug(slug: string): Promise<PublicEvent | null> {
-  try {
-    const response = await fetch(getApiUrl(`/api/events/${encodeURIComponent(slug)}`), {
-      next: { revalidate: 3600 },
-    });
-    if (response.ok) {
-      const json = (await response.json()) as { data: ApiEvent };
-      if (json.data) {
-        return mapApiEventToPublic(json.data);
-      }
-    }
-  } catch {
-    // offline / API down
+  const json = await fetchBackendJsonWithFallback<{ data?: ApiEvent }>(
+    `/api/events/${encodeURIComponent(slug)}`,
+    3600,
+  );
+  if (json?.data) {
+    return mapApiEventToPublic(json.data);
   }
 
   return getEventBySlug(slug) ?? null;
@@ -240,13 +269,9 @@ export const fetchOpenEvents = cache(async function fetchOpenEvents(options?: {
 }): Promise<PublicEvent[]> {
   const limit = options?.limit;
   try {
-    const response = await fetch(getApiUrl("/api/events?scope=open"), {
-      next: { revalidate: 60 },
-    });
-    if (response.ok) {
-      const json = (await response.json()) as { data: ApiEvent[] };
-      if (Array.isArray(json.data) && json.data.length > 0) {
-        const rows = [...json.data];
+    const json = await fetchBackendJsonWithFallback<{ data?: ApiEvent[] }>("/api/events?scope=open", 60);
+    if (json && Array.isArray(json.data) && json.data.length > 0) {
+      const rows = [...json.data];
         // Ensure Kinetic Run is included locally for preview & testing
         if (!rows.some((r) => r.slug.includes("kinetic"))) {
           rows.unshift({
@@ -300,7 +325,6 @@ export const fetchOpenEvents = cache(async function fetchOpenEvents(options?: {
         const mapped = openRows.map((event) => mapApiEventToPublic(event, "upcoming"));
         const deduped = deduplicateOpenEvents(mapped);
         return limit != null ? deduped.slice(0, limit) : deduped;
-      }
     }
   } catch {
     // fallback
@@ -332,46 +356,31 @@ export const fetchHomeContent = cache(async function fetchHomeContent(): Promise
   moments: HomeMoment[];
   testimonials: HomeTestimonial[];
 }> {
-  try {
-    const response = await fetch(getApiUrl("/api/content/home"), {
-      next: { revalidate: 3600 },
-    });
-    if (response.ok) {
-      const json = (await response.json()) as {
-        data: { moments: HomeMoment[]; testimonials: HomeTestimonial[] };
-      };
-      return {
-        moments: json.data?.moments ?? [],
-        testimonials: json.data?.testimonials ?? [],
-      };
-    }
-  } catch {
-    // fallback empty → components use static defaults
+  const json = await fetchBackendJsonWithFallback<{
+    data?: { moments: HomeMoment[]; testimonials: HomeTestimonial[] };
+  }>("/api/content/home", 3600);
+  if (json?.data) {
+    return {
+      moments: json.data.moments ?? [],
+      testimonials: json.data.testimonials ?? [],
+    };
   }
   return { moments: [], testimonials: [] };
 });
 
 export async function fetchGalleryContent(category?: string) {
-  try {
-    const qs = category && category !== "All" ? `?category=${encodeURIComponent(category)}` : "";
-    const response = await fetch(getApiUrl(`/api/content/gallery${qs}`), {
-      next: { revalidate: 3600 },
-    });
-    if (response.ok) {
-      const json = await response.json();
-      return (json.data ?? []) as Array<{
-        id: string;
-        title: string;
-        event: string;
-        location: string;
-        date: string;
-        category: string;
-        image: string;
-        meta?: string | null;
-      }>;
-    }
-  } catch {
-    // fallback
-  }
-  return null;
+  const qs = category && category !== "All" ? `?category=${encodeURIComponent(category)}` : "";
+  const json = await fetchBackendJsonWithFallback<{
+    data?: Array<{
+      id: string;
+      title: string;
+      event: string;
+      location: string;
+      date: string;
+      category: string;
+      image: string;
+      meta?: string | null;
+    }>;
+  }>(`/api/content/gallery${qs}`, 3600);
+  return json?.data ?? null;
 }
