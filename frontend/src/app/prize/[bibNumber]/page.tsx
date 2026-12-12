@@ -11,6 +11,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  Eye,
   Gift,
   Lock,
   Medal,
@@ -26,8 +27,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { authHeaders, getApiUrl, readApiError, resilientFetch } from "../../../lib/api";
+import { optimizeCloudinaryUrl } from "../../../lib/cloudinary";
 import { PageShell } from "../../components/app-shell";
 import { EventNoticeCard } from "../../components/event-notice-card";
+import { ResilientProofImage } from "../../components/resilient-proof-image";
 
 type PrizeStatus = "pending" | "processing" | "ready" | "sent" | "dispatched" | "delivered" | "not_eligible";
 
@@ -48,11 +51,21 @@ type TimelineStage = {
   done: boolean;
 };
 
+type PrizeProof = {
+  activityImageUrl: string;
+  sourceApp: string;
+  submittedAt: string;
+  status: string;
+  reviewerNote?: string | null;
+  finishTimeSeconds?: number | null;
+};
+
 type PrizeData = {
   runner: { name: string; bibNumber: string };
   event: { title: string; slug: string; distance: string };
   timeline: TimelineStage[];
   prizes: PrizeItem[];
+  proof?: PrizeProof | null;
 };
 
 const statusColors: Record<PrizeStatus, { bg: string; text: string; icon: string }> = {
@@ -225,6 +238,8 @@ export default function PrizeBibPage() {
   // Runner GPS proof submission state
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofFileName, setProofFileName] = useState<string | null>(null);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [sourceApp, setSourceApp] = useState("Strava");
   const [hours, setHours] = useState("");
   const [minutes, setMinutes] = useState("");
@@ -248,22 +263,26 @@ export default function PrizeBibPage() {
     setProofSubmitSuccess(null);
     try {
       // Compress image client-side before upload to prevent timeouts on mobile 4G/5G
-      let dataUrl = "";
-      try {
-        if (typeof window !== "undefined" && typeof createImageBitmap === "function") {
-          const bmp = await createImageBitmap(proofFile);
-          const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
-          const c = document.createElement("canvas");
-          c.width = Math.max(1, Math.round(bmp.width * scale));
-          c.height = Math.max(1, Math.round(bmp.height * scale));
-          const ctx = c.getContext("2d");
-          if (ctx) {
-            ctx.drawImage(bmp, 0, 0, c.width, c.height);
-            bmp.close();
-            dataUrl = c.toDataURL("image/jpeg", 0.8);
+      let dataUrl = proofPreviewUrl || "";
+      if (!dataUrl) {
+        try {
+          if (typeof window !== "undefined" && typeof createImageBitmap === "function") {
+            const bmp = await createImageBitmap(proofFile);
+            const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+            const c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(bmp.width * scale));
+            c.height = Math.max(1, Math.round(bmp.height * scale));
+            const ctx = c.getContext("2d");
+            if (ctx) {
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, c.width, c.height);
+              ctx.drawImage(bmp, 0, 0, c.width, c.height);
+              bmp.close();
+              dataUrl = c.toDataURL("image/jpeg", 0.8);
+            }
           }
-        }
-      } catch { }
+        } catch { }
+      }
 
       if (!dataUrl) {
         dataUrl = await new Promise<string>((resolve, reject) => {
@@ -272,6 +291,10 @@ export default function PrizeBibPage() {
           reader.onerror = () => reject(new Error("Failed to read image file"));
           reader.readAsDataURL(proofFile);
         });
+      }
+
+      if (/^data:image\/(heic|heif)/i.test(dataUrl)) {
+        throw new Error("HEIC images cannot be previewed on this browser. Please take a screenshot or upload a JPG, PNG, or WebP image.");
       }
 
       const h = Math.max(0, parseInt(hours, 10) || 0);
@@ -296,11 +319,31 @@ export default function PrizeBibPage() {
       const emailPayload = isEmailInput ? cleanContact.toLowerCase() : undefined;
 
       const targetBib = data?.runner?.bibNumber || bibNumber;
+      let finalProofUrl = dataUrl;
+      if (finalProofUrl.startsWith("data:")) {
+        try {
+          const up = await resilientFetch("/api/uploads/image", {
+            method: "POST",
+            timeoutMs: 40000,
+            headers: authHeaders(token),
+            body: JSON.stringify({ file: finalProofUrl, folder: "runnerup/proofs" }),
+          });
+          if (up.ok) {
+            const upJson = await up.json().catch(() => null);
+            if (upJson?.data?.url) {
+              finalProofUrl = optimizeCloudinaryUrl(upJson.data.url);
+            }
+          }
+        } catch {
+          // Non-blocking fallback to inline submission
+        }
+      }
+
       const res = await resilientFetch(`/api/registrations/${encodeURIComponent(targetBib)}/proof`, {
         method: "POST",
         headers: authHeaders(token),
         body: JSON.stringify({
-          activityImageUrl: dataUrl,
+          activityImageUrl: finalProofUrl,
           sourceApp: sourceApp.trim() || "Strava",
           finishTimeSeconds: totalSecs > 0 ? totalSecs : undefined,
           phone: phonePayload,
@@ -312,9 +355,27 @@ export default function PrizeBibPage() {
         throw new Error(await readApiError(res, "Proof submission failed. Please verify your details and try again."));
       }
 
+      const resJson = await res.json().catch(() => null);
+      const savedUrl = (resJson?.data?.proofUpload?.activityImageUrl as string | undefined) || finalProofUrl;
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              proof: {
+                activityImageUrl: savedUrl,
+                sourceApp: sourceApp.trim() || "Strava",
+                submittedAt: new Date().toISOString(),
+                status: "SUBMITTED",
+                finishTimeSeconds: totalSecs > 0 ? totalSecs : prev.proof?.finishTimeSeconds,
+              },
+            }
+          : prev,
+      );
+
       setProofSubmitSuccess("🎉 GPS proof submitted successfully! Your activity is now under review for certificate and medal.");
       setProofFile(null);
       setProofFileName(null);
+      setProofPreviewUrl(null);
       setRetryKey((k) => k + 1);
     } catch (err: any) {
       setProofSubmitError(err.message || "Failed to submit proof");
@@ -496,7 +557,71 @@ export default function PrizeBibPage() {
                   </div>
                 </div>
 
-                {/* Proof Submission Card */}
+                {/* Proof Submission / Uploaded Proof Card */}
+                {isProofSubmitted && (
+                  <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/5 p-5 sm:p-6 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                          <CheckCircle className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <h2 className="text-base font-bold text-(--foreground)">Activity Proof Submitted</h2>
+                          <p className="text-xs text-(--muted)">
+                            {data.proof?.submittedAt
+                              ? `Uploaded on ${new Date(data.proof.submittedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+                              : "Your GPS activity screenshot is saved in our audit queue."}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                        {data.proof?.status === "APPROVED" ? "Verified" : data.proof?.status === "REJECTED" ? "Needs Re-upload" : "Under Review"}
+                      </span>
+                    </div>
+
+                    {data.proof?.activityImageUrl ? (
+                      <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 rounded-xl border border-(--line) bg-(--panel-soft)/60 p-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImage(data.proof!.activityImageUrl)}
+                          className="group relative h-24 w-36 shrink-0 overflow-hidden rounded-lg border border-(--line) bg-black/50 cursor-pointer"
+                          title="Tap to view uploaded proof"
+                        >
+                          <ResilientProofImage
+                            src={data.proof.activityImageUrl}
+                            alt="Uploaded Activity Proof"
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="absolute inset-x-0 bottom-0 bg-black/70 py-0.5 text-center text-[10px] font-bold text-white flex items-center justify-center gap-1">
+                            <Eye className="h-3 w-3" /> View
+                          </span>
+                        </button>
+                        <div className="space-y-1.5 text-xs">
+                          <p className="text-(--muted)">
+                            Tracking App: <strong className="text-(--foreground)">{data.proof.sourceApp}</strong>
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImage(data.proof!.activityImageUrl)}
+                            className="btn btn-secondary h-8 px-3 text-xs cursor-pointer inline-flex items-center gap-1.5"
+                          >
+                            <Eye className="h-3.5 w-3.5" /> View Uploaded Proof
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--line) bg-(--panel-soft)/60 p-3.5 text-xs">
+                        <span className="text-(--muted)">
+                          Sign in with your registered account on the Athlete Dashboard to inspect or update your uploaded screenshot.
+                        </span>
+                        <Link href="/dashboard" className="btn btn-secondary h-8 px-3 text-xs shrink-0">
+                          View on Dashboard →
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {!isProofSubmitted && (
                   (() => {
                     const isOldAirForce =
@@ -566,6 +691,13 @@ export default function PrizeBibPage() {
                                     if (f) {
                                       setProofFile(f);
                                       setProofFileName(f.name);
+                                      const reader = new FileReader();
+                                      reader.onload = () => {
+                                        if (typeof reader.result === "string") {
+                                          setProofPreviewUrl(reader.result);
+                                        }
+                                      };
+                                      reader.readAsDataURL(f);
                                     }
                                   }}
                                 />
@@ -587,6 +719,16 @@ export default function PrizeBibPage() {
                                 )}
                               </div>
                             </div>
+
+                            {proofPreviewUrl && (
+                              <div className="overflow-hidden rounded-xl border border-(--line) bg-black/40 max-w-xs">
+                                <ResilientProofImage
+                                  src={proofPreviewUrl}
+                                  alt="Selected screenshot preview"
+                                  className="max-h-44 w-full object-contain"
+                                />
+                              </div>
+                            )}
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               <div>
@@ -723,6 +865,40 @@ export default function PrizeBibPage() {
           </div>
         </div>
       </section>
+
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md cursor-pointer"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90vh] w-full max-w-lg overflow-hidden rounded-2xl border border-white/20 bg-slate-950 p-3 shadow-2xl cursor-default"
+          >
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                Uploaded Activity Proof
+              </span>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                className="rounded-full bg-white/10 p-1.5 text-white hover:bg-white/20 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex items-center justify-center bg-black/40 rounded-xl overflow-hidden min-h-[200px]">
+              <ResilientProofImage
+                src={lightboxImage}
+                alt="Uploaded Activity Proof"
+                loading="eager"
+                className="max-h-[78vh] w-auto object-contain rounded-xl"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </PageShell>
   );
 }

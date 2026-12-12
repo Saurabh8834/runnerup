@@ -99,18 +99,27 @@ for (const dir of [uploadsRoot, backendUploadsRoot, distUploadsRoot]) {
   }
 }
 
-// Serve /uploads static assets with 30-day edge cache (cached globally by Cloudflare tunnel CDN)
+// Serve /uploads static assets with 30-day edge cache only for existing files (never cache 404s)
+const setUploadStaticHeaders = (res: Response) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  res.setHeader("Cache-Control", "public, max-age=2592000, immutable");
+};
+
 app.use(
   "/uploads",
   (_req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-    res.setHeader("Cache-Control", "public, max-age=2592000, immutable");
     next();
   },
-  express.static(uploadsRoot),
-  express.static(backendUploadsRoot),
-  express.static(distUploadsRoot)
+  express.static(uploadsRoot, { setHeaders: setUploadStaticHeaders }),
+  express.static(backendUploadsRoot, { setHeaders: setUploadStaticHeaders }),
+  express.static(distUploadsRoot, { setHeaders: setUploadStaticHeaders }),
+  (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(404).json({ error: { message: "Uploaded file not found" } });
+  }
 );
 
 

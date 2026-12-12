@@ -24,14 +24,43 @@ function sanitizeSubfolder(subfolder: string): string {
 }
 
 /**
- * Returns the public base URL for static local uploads (Cloudflare tunnel canonical).
+ * Returns the public base URL for static local uploads on the server that actually stored the file.
  */
-export function getPublicUploadsBaseUrl(): string {
+export function getPublicUploadsBaseUrl(requestBaseUrl?: string): string {
   if (process.env.API_PUBLIC_URL) {
     return process.env.API_PUBLIC_URL.replace(/\/+$/, "");
   }
+  if (process.env.RAILWAY_PUBLIC_DOMAIN) {
+    return `https://${process.env.RAILWAY_PUBLIC_DOMAIN.replace(/^https?:\/\//i, "").replace(/\/+$/, "")}`;
+  }
+  if (requestBaseUrl && !requestBaseUrl.includes("localhost") && !requestBaseUrl.includes("127.0.0.1")) {
+    return requestBaseUrl.replace(/\/+$/, "");
+  }
   // Cloudflare tunnel forwards https://api.runnerup.in directly to the API
   return "https://api.runnerup.in";
+}
+
+/**
+ * Derive the public origin (protocol + host) from an Express request so local fallback URLs
+ * point to the exact backend instance holding the file.
+ */
+export function resolveRequestBaseUrl(request?: {
+  protocol?: string;
+  headers?: Record<string, string | string[] | undefined>;
+  get?: (name: string) => string | undefined;
+}): string | undefined {
+  if (!request) return undefined;
+  const forwardedHost = request.headers?.["x-forwarded-host"];
+  const rawHost = Array.isArray(forwardedHost)
+    ? forwardedHost[0]
+    : forwardedHost || request.get?.("host") || (typeof request.headers?.host === "string" ? request.headers.host : "");
+  const host = (rawHost || "").split(",")[0].trim();
+  if (!host) return undefined;
+
+  const forwardedProto = request.headers?.["x-forwarded-proto"];
+  const rawProto = Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto || request.protocol || "https";
+  const proto = rawProto.split(",")[0].trim() || "https";
+  return `${proto}://${host}`;
 }
 
 export interface StoredImageResult {
@@ -145,6 +174,7 @@ function saveBufferLocally(
   buffer: Buffer,
   subfolder: string,
   ext: string,
+  requestBaseUrl?: string,
 ): StoredImageResult {
   const safeSubfolder = sanitizeSubfolder(subfolder);
   const targetDir = path.join(UPLOADS_ROOT, safeSubfolder);
@@ -154,7 +184,7 @@ function saveBufferLocally(
   const targetFile = path.join(targetDir, filename);
   fs.writeFileSync(targetFile, buffer);
 
-  const baseUrl = getPublicUploadsBaseUrl();
+  const baseUrl = getPublicUploadsBaseUrl(requestBaseUrl);
   const publicUrl = `${baseUrl}/uploads/${safeSubfolder}/${filename}`;
 
   logger.info(`[Storage] Saved image locally: ${filename} (${buffer.length} bytes) -> ${publicUrl}`);
@@ -184,6 +214,7 @@ export function saveBase64ImageLocally(dataUrl: string, subfolder = "proofs"): S
 export async function processAndStoreImage(
   filePayload: string,
   subfolder = "proofs",
+  requestBaseUrl?: string,
 ): Promise<StoredImageResult> {
   if (filePayload.startsWith("https://") || filePayload.startsWith("http://")) {
     return {
@@ -223,5 +254,5 @@ export async function processAndStoreImage(
   }
 
   // 2. Fallback: sharp-compressed local disk storage served via /uploads
-  return saveBufferLocally(processed.buffer, cleanSubfolder, processed.ext);
+  return saveBufferLocally(processed.buffer, cleanSubfolder, processed.ext, requestBaseUrl);
 }

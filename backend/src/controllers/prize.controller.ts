@@ -196,6 +196,37 @@ function buildPrizeItems(
   return items;
 }
 
+async function resolveOwnerProof(clerkId: string | undefined, bibNumber: string) {
+  if (!clerkId) return null;
+  const reg = await prisma.registration.findFirst({
+    where: {
+      bibNumber,
+      OR: [
+        { user: { clerkId } },
+        { user: { email: { in: (await prisma.user.findMany({ where: { clerkId }, select: { email: true } })).map((u) => u.email) } } },
+      ],
+    },
+    select: {
+      proofStatus: true,
+      finishTimeSeconds: true,
+      proofUpload: {
+        select: {
+          activityImageUrl: true,
+          sourceApp: true,
+          submittedAt: true,
+          status: true,
+          reviewerNote: true,
+        },
+      },
+    },
+  });
+  if (!reg?.proofUpload) return null;
+  return {
+    ...reg.proofUpload,
+    finishTimeSeconds: reg.finishTimeSeconds,
+  };
+}
+
 export async function lookupPrizeByBib(request: AuthenticatedRequest, response: Response) {
   const query = routeParam(request, "bibNumber").trim();
   const cleanDigits = query.replace(/\D/g, "");
@@ -204,6 +235,12 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
   const cacheKey = `prize:${query.toLowerCase()}`;
   const cached = memoryCache.get<any>(cacheKey);
   if (cached) {
+    if (request.auth?.userId && cached?.data?.runner?.bibNumber) {
+      const ownerProof = await resolveOwnerProof(request.auth.userId, cached.data.runner.bibNumber);
+      if (ownerProof) {
+        return response.json({ ...cached, data: { ...cached.data, proof: ownerProof } });
+      }
+    }
     return response.json(cached);
   }
 
@@ -353,6 +390,14 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
   };
 
   memoryCache.set(cacheKey, payload, 60);
+
+  if (request.auth?.userId) {
+    const ownerProof = await resolveOwnerProof(request.auth.userId, registration.bibNumber);
+    if (ownerProof) {
+      return response.json({ ...payload, data: { ...payload.data, proof: ownerProof } });
+    }
+  }
+
   response.json(payload);
 }
 

@@ -46,6 +46,8 @@ import { EventNoticeCard } from "../components/event-notice-card";
 import { renderBibCanvas, renderCertCanvas, triggerCanvasDownload } from "../../lib/asset-canvas";
 import { getVerifiedRunnerByBib } from "../../lib/official-runners-map";
 import { sendDownloadTelemetry } from "../../lib/track-download";
+import { optimizeCloudinaryUrl } from "../../lib/cloudinary";
+import { ResilientProofImage } from "../components/resilient-proof-image";
 
 type Registration = {
   id: string;
@@ -240,6 +242,10 @@ async function fileToPayload(file: File): Promise<string> {
       const rawResult = typeof reader.result === "string" ? reader.result : "";
       if (!rawResult) {
         reject(new Error("Could not read image file."));
+        return;
+      }
+      if (/^data:image\/(heic|heif)/i.test(rawResult)) {
+        reject(new Error("HEIC images cannot be previewed on this browser. Please take a screenshot or upload a JPG, PNG, or WebP image."));
         return;
       }
       try {
@@ -803,6 +809,10 @@ export function DashboardClient() {
         throw new Error(await readApiError(res, "Proof submission failed. Please try again."));
       }
 
+      const submitJson = await res.json().catch(() => null);
+      const savedImageUrl =
+        (submitJson?.data?.proofUpload?.activityImageUrl as string | undefined) || url;
+
       const recordedFormattedTime = formattedTimePreview?.digital || (secs ? formatDuration(secs) : "Recorded via GPS");
 
       setProofSuccessModal({
@@ -812,7 +822,7 @@ export function DashboardClient() {
         bibNumber: activeReg?.bibNumber || "—",
         finishTime: recordedFormattedTime,
         sourceApp: sourceApp.trim() || "Strava",
-        imageUrl: url,
+        imageUrl: savedImageUrl,
       });
 
       setProofMessage("🎉 Proof submitted successfully! Your GPS activity has been safely recorded and queued for post-event audit.");
@@ -1354,10 +1364,18 @@ export function DashboardClient() {
                         </div>
                       </div>
 
-                      {/* Dedicated Proof Submitted & Stored Receipt Card (Eliminates Confusion) */}
-                      {isProofSubmitted && reg.proofUpload && (
+                      {/* Dedicated Proof Submitted & Stored Receipt Card (Shown for Submitted, Approved, and Rejected Proofs) */}
+                      {(isProofSubmitted || isVerified || isProofRejected) && reg.proofUpload && (
                         <div className="p-3.5 sm:p-5 pb-0 bg-white/[0.02]">
-                          <div className="rounded-2xl border border-emerald-500/40 bg-gradient-to-br from-emerald-950/40 via-[#172c34] to-[#14242a] p-4 backdrop-blur-xl shadow-[0_0_20px_rgba(52,211,153,0.12)]">
+                          <div
+                            className={`rounded-2xl border p-4 backdrop-blur-xl ${
+                              isVerified
+                                ? "border-emerald-500/45 bg-gradient-to-br from-emerald-950/50 via-[#172c34] to-[#14242a] shadow-[0_0_20px_rgba(52,211,153,0.14)]"
+                                : isProofRejected
+                                ? "border-rose-500/40 bg-gradient-to-br from-rose-950/35 via-[#172c34] to-[#14242a]"
+                                : "border-emerald-500/40 bg-gradient-to-br from-emerald-950/40 via-[#172c34] to-[#14242a] shadow-[0_0_20px_rgba(52,211,153,0.12)]"
+                            }`}
+                          >
                             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-emerald-500/20 pb-3">
                               <div className="flex items-center gap-2.5">
                                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shadow-inner">
@@ -1365,7 +1383,11 @@ export function DashboardClient() {
                                 </span>
                                 <div>
                                   <h4 className="text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                                    Activity Proof Submitted & Saved
+                                    {isVerified
+                                      ? "Verified Activity Proof"
+                                      : isProofRejected
+                                      ? "Previously Uploaded Activity Proof"
+                                      : "Activity Proof Submitted & Saved"}
                                   </h4>
                                   <p className="text-[0.68rem] sm:text-xs text-slate-300">
                                     {reg.proofUpload.submittedAt
@@ -1380,34 +1402,51 @@ export function DashboardClient() {
                                   </p>
                                 </div>
                               </div>
-                              <span className="self-start sm:self-auto inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-amber-300">
-                                <Clock className="h-3 w-3" /> In Arbiter Review Queue
-                              </span>
+                              {isVerified ? (
+                                <span className="self-start sm:self-auto inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-emerald-300">
+                                  <ShieldCheck className="h-3 w-3" /> Approved &amp; Verified
+                                </span>
+                              ) : isProofRejected ? (
+                                <span className="self-start sm:self-auto inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-400/40 px-2.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-rose-300">
+                                  <AlertCircle className="h-3 w-3" /> Needs Re-upload
+                                </span>
+                              ) : (
+                                <span className="self-start sm:self-auto inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-amber-300">
+                                  <Clock className="h-3 w-3" /> In Arbiter Review Queue
+                                </span>
+                              )}
                             </div>
 
                             <div className="mt-3.5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                              {/* Clickable Image Thumbnail with Zoom */}
+                              {/* Clickable Image Thumbnail with Zoom & Automatic Fallback */}
                               {reg.proofUpload.activityImageUrl && (
-                                <div
+                                <button
+                                  type="button"
                                   onClick={() => setLightboxImage(reg.proofUpload!.activityImageUrl)}
-                                  className="group relative h-20 w-32 sm:h-24 sm:w-36 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-emerald-500/40 bg-black/50 shadow-md transition-all hover:border-emerald-300"
+                                  className="group relative h-24 w-36 sm:h-24 sm:w-36 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-emerald-500/40 bg-black/50 shadow-md transition-all hover:border-emerald-300 text-left"
                                   title="Click to view full screenshot"
                                 >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
+                                  <ResilientProofImage
                                     src={reg.proofUpload.activityImageUrl}
                                     alt="Activity Proof"
                                     loading="lazy"
-                                    decoding="async"
                                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
+                                    fallbackContent={
+                                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-900/90 p-2 text-center">
+                                        <AlertCircle className="h-4 w-4 text-amber-400" />
+                                        <span className="text-[10px] font-semibold leading-tight text-amber-200">
+                                          Preview unavailable
+                                        </span>
+                                      </div>
+                                    }
                                   />
-                                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[0.65rem] font-black uppercase tracking-wider gap-1">
-                                    <Eye className="h-3.5 w-3.5" /> View Proof
+                                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-2 py-1 flex items-center justify-center text-white text-[0.6rem] font-black uppercase tracking-wider gap-1">
+                                    <Eye className="h-3 w-3" /> View Proof
                                   </div>
-                                </div>
+                                </button>
                               )}
 
-                              <div className="flex-1 space-y-1.5">
+                              <div className="flex-1 space-y-2">
                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs">
                                   <span className="text-slate-400">
                                     Tracking App: <strong className="text-white">{reg.proofUpload.sourceApp || "Strava"}</strong>
@@ -1419,10 +1458,26 @@ export function DashboardClient() {
                                   ) : null}
                                 </div>
                                 <p className="text-[0.72rem] sm:text-xs text-slate-300 leading-relaxed">
-                                  {isCancerEvent
+                                  {isVerified
+                                    ? "✅ Your GPS activity screenshot has been verified and approved by our audit team."
+                                    : isProofRejected
+                                    ? "⚠️ Please review the note below and upload a clearer GPS activity screenshot."
+                                    : isCancerEvent
                                     ? "✅ You are all set! Your GPS activity screenshot is securely saved and verified. Official Finisher Certificates and 3D Sculpted Medals are being prepared following event conclusion!"
                                     : "✅ Your GPS activity screenshot is verified and queued for post-event arbiter review. No further action needed!"}
                                 </p>
+                                {reg.proofUpload.activityImageUrl && (
+                                  <div className="pt-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setLightboxImage(reg.proofUpload!.activityImageUrl)}
+                                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1 text-[0.68rem] font-bold uppercase tracking-wider text-emerald-200 transition-colors cursor-pointer"
+                                    >
+                                      <Eye className="h-3.5 w-3.5" />
+                                      <span>View Uploaded Proof</span>
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1559,9 +1614,21 @@ export function DashboardClient() {
                               {canUpload(reg) && (
                                 <button
                                   onClick={() => {
-                                    setProofRegId(formOpen ? null : reg.id);
+                                    const opening = !formOpen;
+                                    setProofRegId(opening ? reg.id : null);
                                     setProofMessage(null);
                                     setProofError(null);
+                                    if (opening) {
+                                      setSourceApp(reg.proofUpload?.sourceApp || "Strava");
+                                      if (reg.finishTimeSeconds && reg.finishTimeSeconds > 0) {
+                                        const h = Math.floor(reg.finishTimeSeconds / 3600);
+                                        const m = Math.floor((reg.finishTimeSeconds % 3600) / 60);
+                                        const s = reg.finishTimeSeconds % 60;
+                                        setFinishHours(h > 0 ? String(h).padStart(2, "0") : "");
+                                        setFinishMinutes(String(m).padStart(2, "0"));
+                                        setFinishSeconds(String(s).padStart(2, "0"));
+                                      }
+                                    }
                                   }}
                                   className="rounded-full border border-white/20 bg-white/[0.08] hover:bg-white/15 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition-all cursor-pointer flex items-center gap-1"
                                   type="button"
@@ -1629,6 +1696,35 @@ export function DashboardClient() {
                               </div>
                             )}
 
+                            {reg.proofUpload?.activityImageUrl && !proofUrl && (
+                              <div className="rounded-2xl border border-white/15 bg-white/[0.04] p-3 flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setLightboxImage(reg.proofUpload!.activityImageUrl)}
+                                  className="h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-black/50 cursor-pointer"
+                                >
+                                  <ResilientProofImage
+                                    src={reg.proofUpload.activityImageUrl}
+                                    alt="Currently uploaded proof"
+                                    className="h-full w-full object-cover"
+                                  />
+                                </button>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-bold text-white">Currently Uploaded Proof</p>
+                                  <p className="text-[0.7rem] text-slate-300">
+                                    Choose a new screenshot below only if you want to replace this proof.
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => setLightboxImage(reg.proofUpload!.activityImageUrl)}
+                                    className="mt-1 inline-flex items-center gap-1 text-[0.7rem] font-bold text-emerald-300 hover:underline cursor-pointer"
+                                  >
+                                    <Eye className="h-3 w-3" /> View Current Proof
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
                             <label className="block">
                               <span className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
                                 Activity Screenshot (Strava / Nike / Garmin / Apple)
@@ -1645,10 +1741,13 @@ export function DashboardClient() {
                               )}
                             </label>
 
-                            {proofUrl && (proofUrl.startsWith("data:") || /\.(png|jpe?g|webp)/i.test(proofUrl)) && (
+                            {proofUrl && (
                               <div className="overflow-hidden rounded-2xl border border-white/20 bg-slate-900/80 max-w-sm backdrop-blur-xl">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img alt="Preview" className="max-h-48 w-full object-contain" src={proofUrl} />
+                                <ResilientProofImage
+                                  alt="Selected screenshot preview"
+                                  className="max-h-48 w-full object-contain"
+                                  src={proofUrl}
+                                />
                               </div>
                             )}
 
@@ -2088,6 +2187,28 @@ export function DashboardClient() {
               </p>
             </div>
 
+            {/* Uploaded Screenshot Preview */}
+            {proofSuccessModal.imageUrl && (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={() => setLightboxImage(proofSuccessModal.imageUrl!)}
+                  className="group relative w-full overflow-hidden rounded-2xl border border-emerald-400/35 bg-black/50 cursor-pointer"
+                  title="Tap to view full screenshot"
+                >
+                  <ResilientProofImage
+                    src={proofSuccessModal.imageUrl}
+                    alt="Uploaded Activity Proof"
+                    loading="eager"
+                    className="max-h-44 w-full object-contain mx-auto"
+                  />
+                  <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/75 border border-white/20 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wider text-white">
+                    <Eye className="h-3 w-3" /> Tap to Enlarge
+                  </span>
+                </button>
+              </div>
+            )}
+
             {/* Summary Receipt Box */}
             <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
               <div className="flex items-center justify-between text-xs border-b border-white/10 pb-2.5">
@@ -2140,15 +2261,41 @@ export function DashboardClient() {
           onClick={() => setLightboxImage(null)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md cursor-pointer"
         >
-          <div className="relative max-h-[90vh] max-w-lg overflow-hidden rounded-2xl border border-white/20 bg-slate-950 p-2 shadow-2xl">
-            <button
-              onClick={() => setLightboxImage(null)}
-              className="absolute top-4 right-4 rounded-full bg-black/70 p-2 text-white hover:bg-black transition-colors"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={lightboxImage} alt="Activity Proof" decoding="async" className="max-h-[85vh] w-auto object-contain rounded-xl" />
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90vh] w-full max-w-lg overflow-hidden rounded-2xl border border-white/20 bg-slate-950 p-3 shadow-2xl cursor-default"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                Uploaded Activity Proof
+              </span>
+              <div className="flex items-center gap-2">
+                <a
+                  href={optimizeCloudinaryUrl(lightboxImage)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[0.68rem] font-bold text-slate-200 hover:bg-white/20"
+                >
+                  Open Original <ExternalLink className="h-3 w-3" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLightboxImage(null)}
+                  className="rounded-full bg-white/10 p-1.5 text-white hover:bg-white/20 transition-colors cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center justify-center bg-black/40 rounded-xl overflow-hidden min-h-[200px]">
+              <ResilientProofImage
+                src={lightboxImage}
+                alt="Activity Proof"
+                loading="eager"
+                className="max-h-[78vh] w-auto object-contain rounded-xl"
+              />
+            </div>
           </div>
         </div>
       )}

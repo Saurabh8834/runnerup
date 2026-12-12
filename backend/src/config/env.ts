@@ -18,7 +18,14 @@ dotenv.config();
 import { logger } from "../utils/logger.js";
 
 function readEnv(name: string, fallback = "") {
-  return (process.env[name] ?? fallback).trim();
+  let value = (process.env[name] ?? fallback).trim();
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  return value;
 }
 
 /** True when a real Clerk secret is set (not empty / placeholder). */

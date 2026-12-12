@@ -6,6 +6,7 @@ import { useAuth } from "@clerk/nextjs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { adminFetch, formatDateTime, getFastAdminToken } from "../../../lib/admin-api";
 import { optimizeCloudinaryUrl } from "../../../lib/cloudinary";
+import { ResilientProofImage } from "../../components/resilient-proof-image";
 import { AdminEmpty, AdminPageHeader, CustomerStatusDot } from "../ui";
 import { AdminEventScopeBar, EventScopeItem } from "../admin-event-scope";
 import { useAdminEventScope } from "../admin-event-context";
@@ -88,7 +89,7 @@ function useToast() {
 }
 
 /* ── Proof Thumbnail with Resilient Error State ──────────────── */
-function ProofThumbnail({
+function ProofThumbnailInner({
   url,
   onZoom,
   onUpload,
@@ -100,7 +101,7 @@ function ProofThumbnail({
   const [loadFailed, setLoadFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const optimizedUrl = optimizeCloudinaryUrl(url, 600);
-  const fullUrl = optimizeCloudinaryUrl(url, 1600);
+  const [resolvedUrl, setResolvedUrl] = useState(() => optimizeCloudinaryUrl(url, 1600));
 
   if (loadFailed) {
     return (
@@ -127,7 +128,7 @@ function ProofThumbnail({
             />
           </label>
           <a
-            href={fullUrl}
+            href={resolvedUrl}
             target="_blank"
             rel="noreferrer"
             className="text-xs text-[var(--sage)] hover:underline flex items-center gap-0.5"
@@ -144,28 +145,36 @@ function ProofThumbnail({
       {!loaded ? (
         <div aria-hidden className="absolute inset-0 animate-pulse bg-white/5" />
       ) : null}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <ResilientProofImage
         alt="GPS proof screenshot"
-        className={`max-h-full max-w-full object-contain cursor-pointer transition-all duration-200 group-hover:scale-105 ${
-          loaded ? "opacity-100" : "opacity-0"
-        }`}
+        className={`max-h-full max-w-full object-contain cursor-pointer transition-all duration-200 group-hover:scale-105 ${loaded ? "opacity-100" : "opacity-0"
+          }`}
         src={optimizedUrl}
-        onClick={() => onZoom(fullUrl)}
-        onLoad={() => setLoaded(true)}
-        onError={() => setLoadFailed(true)}
+        onClick={() => onZoom(resolvedUrl)}
+        onLoadSuccess={(actualUrl) => {
+          setLoaded(true);
+          setResolvedUrl(actualUrl);
+        }}
+        onAllFailed={() => setLoadFailed(true)}
         loading="lazy"
-        decoding="async"
       />
       <button
         type="button"
-        onClick={() => onZoom(fullUrl)}
+        onClick={() => onZoom(resolvedUrl)}
         className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity text-white text-xs font-semibold gap-1.5"
       >
         <ZoomIn className="h-4 w-4" /> Click to Zoom
       </button>
     </div>
   );
+}
+
+function ProofThumbnail(props: {
+  url: string;
+  onZoom: (url: string) => void;
+  onUpload: (file: File) => void;
+}) {
+  return <ProofThumbnailInner key={props.url} {...props} />;
 }
 
 /* ── Decoupled Search Input (Prevents re-rendering 30+ DOM cards on every keystroke) ── */
@@ -366,11 +375,10 @@ function LightboxModal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <ResilientProofImage
           src={url}
           alt="GPS proof preview"
-          decoding="async"
+          loading="eager"
           className="max-h-[85vh] w-auto object-contain mx-auto"
         />
       </div>

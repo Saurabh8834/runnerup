@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { adminFetch, formatDateTime, formatInrFromPaise, getFastAdminToken } from "../../../../lib/admin-api";
 import { optimizeCloudinaryUrl } from "../../../../lib/cloudinary";
+import { ResilientProofImage } from "../../../components/resilient-proof-image";
 import { AdminBackLink, AdminPageHeader, AdminPanel } from "../../ui";
 
 type RegistrationDetail = {
@@ -255,13 +256,11 @@ export default function AdminRegistrationDetailPage() {
                   rel="noreferrer"
                   target="_blank"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <ResilientProofImage
                     alt="GPS proof screenshot"
                     loading="lazy"
-                    decoding="async"
                     className="h-44 w-full object-cover"
-                    src={optimizeCloudinaryUrl(data.proofUpload.activityImageUrl, 600)}
+                    src={data.proofUpload.activityImageUrl}
                   />
                 </a>
                 {data.proofUpload.reviewerNote ? (

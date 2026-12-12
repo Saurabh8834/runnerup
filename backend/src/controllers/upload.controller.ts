@@ -1,7 +1,7 @@
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/clerk-auth.js";
-import { processAndStoreImage } from "../services/storage.service.js";
-import { isR2Configured } from "../services/r2.service.js";
+import { processAndStoreImage, resolveRequestBaseUrl } from "../services/storage.service.js";
+import { isR2Configured, pingR2 } from "../services/r2.service.js";
 import { ApiError } from "../utils/api-error.js";
 import { logger } from "../utils/logger.js";
 import { validateBody } from "../utils/validate.js";
@@ -28,7 +28,7 @@ export async function uploadProofImage(request: AuthenticatedRequest, response: 
 
   try {
     const subfolder = payload.folder ? payload.folder.replace(/^runnerup\/?/, "") || "proofs" : "proofs";
-    const result = await processAndStoreImage(payload.file, subfolder);
+    const result = await processAndStoreImage(payload.file, subfolder, resolveRequestBaseUrl(request));
 
     response.status(201).json({
       data: {
@@ -43,12 +43,26 @@ export async function uploadProofImage(request: AuthenticatedRequest, response: 
   }
 }
 
-export async function uploadConfig(_request: AuthenticatedRequest, response: Response) {
+export async function uploadConfig(request: AuthenticatedRequest, response: Response) {
   const r2 = isR2Configured();
+  let r2Reachable: boolean | undefined;
+  let r2Error: string | undefined;
+
+  if (request.query.probe === "1" && r2) {
+    try {
+      await pingR2();
+      r2Reachable = true;
+    } catch (err) {
+      r2Reachable = false;
+      r2Error = err instanceof Error ? err.message : String(err);
+    }
+  }
+
   response.json({
     data: {
       storage: r2 ? "cloudflare-r2" : "local-cloudflare-cdn",
       r2,
+      ...(r2Reachable !== undefined ? { r2Reachable, ...(r2Error ? { r2Error } : {}) } : {}),
       cloudinary: false,
       maxDataUrlChars: MAX_DATA_URL_CHARS,
       accepted: ["image/jpeg", "image/png", "image/webp", "image/heic"],

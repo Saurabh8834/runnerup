@@ -18,7 +18,7 @@ import { memoryCache } from "../utils/cache.js";
 import { logger } from "../utils/logger.js";
 import { routeParam } from "../utils/params.js";
 import { validateBody } from "../utils/validate.js";
-import { processAndStoreImage } from "../services/storage.service.js";
+import { processAndStoreImage, resolveRequestBaseUrl } from "../services/storage.service.js";
 import {
   createRegistrationSchema,
   reviewProofSchema,
@@ -540,7 +540,7 @@ export async function submitProof(request: AuthenticatedRequest, response: Respo
   let finalImageUrl = payload.activityImageUrl;
   if (finalImageUrl.startsWith("data:image/")) {
     try {
-      const stored = await processAndStoreImage(finalImageUrl, "proofs");
+      const stored = await processAndStoreImage(finalImageUrl, "proofs", resolveRequestBaseUrl(request));
       finalImageUrl = stored.url;
     } catch (storageErr) {
       logger.warn("[Registration] Failed to save proof image via storageService, continuing with raw image data", {

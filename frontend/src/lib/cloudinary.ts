@@ -91,15 +91,46 @@ export function validateImageFile(file: File): { valid: boolean; error?: string 
   return { valid: true };
 }
 
+const RAILWAY_BACKEND_ORIGIN = "https://runnerup-production.up.railway.app";
+const API_TUNNEL_ORIGIN = "https://api.runnerup.in";
+
+/**
+ * Returns an ordered list of candidate URLs for loading an uploaded image.
+ * Handles legacy localhost URLs and falls back to Railway if a local /uploads/
+ * file was written by the fallback backend rather than Cloudflare R2.
+ */
+export function resolveMediaUrlCandidates(url?: string | null): string[] {
+  if (!url) return [];
+  const trimmed = url.trim();
+  if (!trimmed) return [];
+
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) {
+    return [trimmed];
+  }
+
+  let normalized = trimmed;
+  if (normalized.includes("127.0.0.1:4000") || normalized.includes("localhost:4000")) {
+    normalized = normalized.replace(/^http:\/\/(127\.0\.0\.1|localhost):4000/, API_TUNNEL_ORIGIN);
+  }
+
+  const candidates = [normalized];
+
+  if (normalized.startsWith(`${API_TUNNEL_ORIGIN}/uploads/`)) {
+    candidates.push(normalized.replace(API_TUNNEL_ORIGIN, RAILWAY_BACKEND_ORIGIN));
+  } else if (normalized.startsWith(`${RAILWAY_BACKEND_ORIGIN}/uploads/`)) {
+    candidates.push(normalized.replace(RAILWAY_BACKEND_ORIGIN, API_TUNNEL_ORIGIN));
+  } else if (normalized.startsWith("/uploads/")) {
+    candidates.push(`${API_TUNNEL_ORIGIN}${normalized}`, `${RAILWAY_BACKEND_ORIGIN}${normalized}`);
+  }
+
+  return Array.from(new Set(candidates));
+}
+
 /**
  * Normalizes legacy local upload URLs to the public API host.
  * R2 assets are already pre-optimized to WebP on upload via sharp.
  */
 export function optimizeCloudinaryUrl(url?: string | null, _maxWidth = 800): string {
-  if (!url) return "";
-  let normalized = url;
-  if (normalized.includes("127.0.0.1:4000") || normalized.includes("localhost:4000")) {
-    normalized = normalized.replace(/^http:\/\/(127\.0\.0\.1|localhost):4000/, "https://api.runnerup.in");
-  }
-  return normalized;
+  const candidates = resolveMediaUrlCandidates(url);
+  return candidates[0] || "";
 }

@@ -30,7 +30,7 @@ import {
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adminFetch, downloadAdminExport, getFastAdminToken } from "../../../lib/admin-api";
-import { optimizeCloudinaryUrl } from "../../../lib/cloudinary";
+import { ResilientProofImage } from "../../components/resilient-proof-image";
 import { AdminEmpty, AdminPageHeader, AdminPagination } from "../ui";
 import { AdminEventScopeBar, EventScopeItem } from "../admin-event-scope";
 import { useAdminEventScope } from "../admin-event-context";
@@ -1071,12 +1071,10 @@ export default function AdminMedalDispatchPage() {
 
                   {activeItem.proofUpload?.activityImageUrl ? (
                     <div className="mt-3 overflow-hidden rounded-lg border border-(--line)">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={optimizeCloudinaryUrl(activeItem.proofUpload.activityImageUrl, 600)}
+                      <ResilientProofImage
+                        src={activeItem.proofUpload.activityImageUrl}
                         alt="GPS Proof screenshot"
                         loading="lazy"
-                        decoding="async"
                         className="max-h-48 w-full object-contain bg-black"
                       />
                     </div>

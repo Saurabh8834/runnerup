@@ -3,7 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import type { AuthenticatedRequest } from "../middleware/clerk-auth.js";
 import { writeAdminAudit } from "../services/admin-audit.service.js";
 import { ensureDefaultSiteContent } from "../services/content.service.js";
-import { processAndStoreImage } from "../services/storage.service.js";
+import { processAndStoreImage, resolveRequestBaseUrl } from "../services/storage.service.js";
 import { ApiError } from "../utils/api-error.js";
 import { memoryCache } from "../utils/cache.js";
 import { routeParam } from "../utils/params.js";
@@ -112,7 +112,7 @@ export async function getGalleryContent(request: Request, response: Response) {
 export async function submitGalleryPhoto(request: Request, response: Response) {
   const payload = validateBody(publicGallerySubmissionSchema, request);
 
-  const stored = await processAndStoreImage(payload.file, "gallery");
+  const stored = await processAndStoreImage(payload.file, "gallery", resolveRequestBaseUrl(request));
   const imageUrl = stored.url;
 
   const item = await prisma.siteMedia.create({
