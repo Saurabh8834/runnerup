@@ -308,7 +308,7 @@ export default function PrizeBibPage() {
       } catch { }
 
       if (!token && !runnerPhone.trim()) {
-        setProofSubmitError("Please enter your registered mobile number for verification.");
+        setProofSubmitError("Please enter your registered mobile number or email for verification.");
         setSubmittingProof(false);
         return;
       }

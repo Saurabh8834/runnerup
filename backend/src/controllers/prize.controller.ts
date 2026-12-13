@@ -246,59 +246,86 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
 
   const legacy = resolveLegacyBib(query);
 
-  // Fast-path indexed lookups based on query pattern to prevent 3-second full table scans
-  let whereClause: any;
+  const prizeInclude = {
+    user: { select: { name: true, email: true } },
+    event: { select: { title: true, slug: true, distances: true, benefits: true } },
+    payment: { select: { status: true } },
+    certificate: true,
+    medalDelivery: true,
+  } as const;
+
+  let registration = null as Awaited<ReturnType<typeof prisma.registration.findFirst<{ include: typeof prizeInclude }>>>;
 
   if (legacy) {
-    whereClause = {
-      OR: [
-        { id: legacy.registrationId },
-        { bibNumber: legacy.currentBib },
-      ],
-    };
+    registration = await prisma.registration.findFirst({
+      where: {
+        OR: [
+          { id: legacy.registrationId },
+          { bibNumber: legacy.currentBib },
+        ],
+      },
+      orderBy: { registeredAt: "desc" },
+      include: prizeInclude,
+    });
   } else if (query.includes("@")) {
-    whereClause = {
-      user: { email: query.toLowerCase() },
-    };
+    registration = await prisma.registration.findFirst({
+      where: {
+        user: { email: { equals: query.trim(), mode: "insensitive" } },
+      },
+      orderBy: { registeredAt: "desc" },
+      include: prizeInclude,
+    });
   } else if (/^MR-[A-Z0-9.]+-\d+$/i.test(query) || (alphanumeric.length === query.length && query.toUpperCase().startsWith("MR"))) {
-    whereClause = {
-      bibNumber: { equals: query, mode: "insensitive" },
-    };
+    registration = await prisma.registration.findFirst({
+      where: {
+        bibNumber: { equals: query, mode: "insensitive" },
+      },
+      orderBy: { registeredAt: "desc" },
+      include: prizeInclude,
+    });
   } else if (cleanDigits.length >= 10) {
     const tenDigits = cleanDigits.slice(-10);
-    whereClause = {
-      OR: [
-        { shippingPhone: { contains: tenDigits } },
-        { user: { phone: { contains: tenDigits } } },
-        { adminNote: { contains: tenDigits } },
-      ],
-    };
+    registration = await prisma.registration.findFirst({
+      where: {
+        OR: [
+          { shippingPhone: { contains: tenDigits } },
+          { user: { phone: { contains: tenDigits } } },
+          { adminNote: { contains: tenDigits } },
+        ],
+      },
+      orderBy: { registeredAt: "desc" },
+      include: prizeInclude,
+    });
   } else {
-    whereClause = {
-      OR: [
-        { id: query },
-        { bibNumber: { equals: query, mode: "insensitive" } },
-        ...(cleanDigits ? [{ bibNumber: cleanDigits }] : []),
-        { bibNumber: { contains: query, mode: "insensitive" } },
-        ...(alphanumeric.length >= 4 ? [{ bibNumber: { contains: alphanumeric, mode: "insensitive" as const } }] : []),
-        { user: { email: query.toLowerCase() } },
-        { user: { name: { contains: query, mode: "insensitive" } } },
-        { shippingName: { contains: query, mode: "insensitive" } },
-      ],
-    };
-  }
+    // Check exact ID / exact bibNumber first so e.g. "2781" never resolves to a newer/older prefixed bib containing "2781"
+    registration = await prisma.registration.findFirst({
+      where: {
+        OR: [
+          { id: query },
+          { bibNumber: { equals: query, mode: "insensitive" } },
+          ...(cleanDigits ? [{ bibNumber: cleanDigits }] : []),
+        ],
+      },
+      orderBy: { registeredAt: "desc" },
+      include: prizeInclude,
+    });
 
-  const registration = await prisma.registration.findFirst({
-    where: whereClause,
-    orderBy: { registeredAt: "desc" },
-    include: {
-      user: { select: { name: true, email: true } },
-      event: { select: { title: true, slug: true, distances: true, benefits: true } },
-      payment: { select: { status: true } },
-      certificate: true,
-      medalDelivery: true,
-    },
-  });
+    if (!registration) {
+      registration = await prisma.registration.findFirst({
+        where: {
+          OR: [
+            { bibNumber: { contains: query, mode: "insensitive" } },
+            ...(alphanumeric.length >= 4 ? [{ bibNumber: { contains: alphanumeric, mode: "insensitive" as const } }] : []),
+            { user: { email: { equals: query.trim(), mode: "insensitive" } } },
+            { user: { name: { contains: query, mode: "insensitive" } } },
+            { shippingName: { contains: query, mode: "insensitive" } },
+          ],
+        },
+        orderBy: { registeredAt: "desc" },
+        include: prizeInclude,
+      });
+    }
+  }
 
   if (!registration) {
     throw new ApiError(404, "No registration found for this bib number, email, or phone");

@@ -375,22 +375,15 @@ export async function createRegistration(request: AuthenticatedRequest, response
 
 export async function submitProof(request: AuthenticatedRequest, response: Response) {
   const payload = validateBody(submitProofSchema, request);
-  const identifier = routeParam(request, "id");
+  const identifier = routeParam(request, "id").trim();
 
-  const cleanIdDigits = identifier.replace(/\D/g, "");
-  const existing = await prisma.registration.findFirst({
+  // Pass 1: Always resolve exact unique ID or exact bibNumber first so short bibs (e.g. "2781")
+  // are never hijacked by older prefixed bibs that contain the same digits (e.g. "NCAD-942781").
+  let existing = await prisma.registration.findFirst({
     where: {
       OR: [
         { id: identifier },
         { bibNumber: { equals: identifier, mode: "insensitive" } },
-        { bibNumber: { contains: identifier, mode: "insensitive" } },
-        { user: { email: { equals: identifier, mode: "insensitive" } } },
-        ...(cleanIdDigits.length >= 8
-          ? [
-              { user: { phone: { contains: cleanIdDigits.slice(-10) } } },
-              { shippingPhone: { contains: cleanIdDigits.slice(-10) } },
-            ]
-          : []),
       ],
     },
     include: {
@@ -400,6 +393,51 @@ export async function submitProof(request: AuthenticatedRequest, response: Respo
       event: true,
     },
   });
+
+  // Pass 2: Fallback to email, phone, or partial bib only when no exact ID/bib matches
+  if (!existing) {
+    const cleanIdDigits = identifier.replace(/\D/g, "");
+    const fallbackMatches = await prisma.registration.findMany({
+      where: {
+        OR: [
+          { user: { email: { equals: identifier, mode: "insensitive" } } },
+          ...(cleanIdDigits.length >= 8
+            ? [
+                { user: { phone: { contains: cleanIdDigits.slice(-10) } } },
+                { shippingPhone: { contains: cleanIdDigits.slice(-10) } },
+              ]
+            : []),
+          { bibNumber: { contains: identifier, mode: "insensitive" } },
+        ],
+      },
+      orderBy: { registeredAt: "desc" },
+      include: {
+        user: true,
+        payment: true,
+        proofUpload: true,
+        event: true,
+      },
+    });
+
+    const payloadEmail = payload.email?.trim().toLowerCase();
+    const payloadPhoneDigits = (payload.phone || "").replace(/\D/g, "");
+    const payloadTen = payloadPhoneDigits.length >= 8 ? payloadPhoneDigits.slice(-10) : "";
+
+    existing =
+      fallbackMatches.find((reg) => {
+        const regEmail = reg.user.email.trim().toLowerCase();
+        const regPhones = [reg.user.phone, reg.shippingPhone]
+          .map((p) => (p || "").replace(/\D/g, ""))
+          .filter((p) => p.length >= 8)
+          .map((p) => p.slice(-10));
+        return Boolean(
+          (payloadEmail && regEmail === payloadEmail) ||
+          (payloadTen && regPhones.includes(payloadTen)),
+        );
+      }) ??
+      fallbackMatches[0] ??
+      null;
+  }
 
   if (!existing) {
     throw new ApiError(404, "Registration not found");
