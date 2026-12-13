@@ -6,8 +6,11 @@ import {
   ArrowUpRight,
   BarChart3,
   Calendar,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  ExternalLink,
   Filter,
   IndianRupee,
   Medal,
@@ -17,6 +20,7 @@ import {
   Trophy,
   Truck,
   Users,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -111,6 +115,46 @@ type Overview = {
   }>;
 };
 
+type CollaboratorRow = {
+  id: string;
+  bibNumber: string;
+  runnerName: string;
+  runnerEmail: string;
+  eventTitle: string;
+  eventSlug: string;
+  distance: string;
+  paymentStatus: string;
+  amountPaidPaise: number;
+  commissionPaise: number;
+  attributionStatus: string;
+  createdAt: string;
+};
+
+type CollaboratorSummary = {
+  id: string;
+  name: string;
+  instagramHandle: string;
+  code: string;
+  portalToken: string;
+  email: string | null;
+  phone: string | null;
+  commissionRatePct: number;
+  excludedEventSlugs: string[];
+  promoLink: string;
+  clickCount: number;
+  metrics: {
+    totalStarted: number;
+    paidCount: number;
+    unpaidCount: number;
+    grossPaidPaise: number;
+    payableCommissionPaise: number;
+    settledCommissionPaise: number;
+    totalCommissionPaise: number;
+    conversionRatePct: number;
+  };
+  rows: CollaboratorRow[];
+};
+
 const TIME_RANGES = [
   { key: "today", label: "Today" },
   { key: "3d", label: "Past 3 Days" },
@@ -145,6 +189,18 @@ export default function AdminOverviewPage() {
 
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [collaborators, setCollaborators] = useState<CollaboratorSummary[]>([]);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const copyCollaboratorText = useCallback(async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      // ignore clipboard failures
+    }
+  }, []);
 
   const load = useCallback(async () => {
     const currentKey = `${selectedRange}:${selectedEventId || "all"}`;
@@ -165,10 +221,22 @@ export default function AdminOverviewPage() {
         queryParams.set("eventId", selectedEventId);
       }
 
-      const json = await adminFetch<{ data: Overview }>(`/api/admin/overview?${queryParams.toString()}`, token);
+      const [overviewRes, partnersRes] = await Promise.allSettled([
+        adminFetch<{ data: Overview }>(`/api/admin/overview?${queryParams.toString()}`, token),
+        adminFetch<{ data: CollaboratorSummary[] }>("/api/admin/partners", token),
+      ]);
+
+      if (overviewRes.status === "rejected") {
+        throw overviewRes.reason;
+      }
+
+      const json = overviewRes.value;
       overviewCacheMap.set(currentKey, json.data);
       if (thisReqId === reqIdRef.current) {
         setData(json.data);
+        if (partnersRes.status === "fulfilled") {
+          setCollaborators(partnersRes.value.data || []);
+        }
         setError(null);
       }
     } catch (err) {
@@ -1179,6 +1247,235 @@ export default function AdminOverviewPage() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* ── COLLABORATORS & COMMISSION TRACKING ─────────────── */}
+      <div className="rounded-2xl border border-(--line) bg-(--panel) overflow-hidden shadow-xs">
+        <div className="p-4 sm:p-5 border-b border-(--line) bg-(--panel-soft)/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Wallet className="h-4 w-4 text-orange-500" />
+              <h2 className="text-base font-bold text-(--foreground)">
+                Collaborators &amp; Commission Tracking
+              </h2>
+            </div>
+            <p className="text-xs text-(--muted) mt-0.5">
+              Zero-discount affiliate links, live conversions, and one-time post-event commission settlement.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/admin/partners" className="btn btn-secondary h-8 px-3 text-xs w-fit">
+              Manage &amp; Settle <ArrowUpRight className="h-3 w-3 ml-1" />
+            </Link>
+          </div>
+        </div>
+
+        {collaborators.length === 0 ? (
+          <div className="p-6 text-center text-xs text-(--muted)">
+            No active collaborators configured yet.{" "}
+            <Link href="/admin/partners" className="font-bold text-(--sage) hover:underline">
+              Add a collaborator
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 border-b border-(--line) bg-(--panel-soft)/25">
+              <div>
+                <div className="text-[11px] font-semibold text-(--muted)">Collaborators</div>
+                <div className="mt-0.5 text-lg font-black text-(--foreground)">{collaborators.length}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-(--muted)">Tracked Clicks</div>
+                <div className="mt-0.5 text-lg font-black text-(--foreground)">
+                  {collaborators.reduce((sum, p) => sum + p.clickCount, 0)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-(--muted)">Paid / Unpaid Conversions</div>
+                <div className="mt-0.5 text-lg font-black text-emerald-600 dark:text-emerald-400">
+                  {collaborators.reduce((sum, p) => sum + p.metrics.paidCount, 0)}{" "}
+                  <span className="text-xs font-semibold text-amber-500">
+                    / {collaborators.reduce((sum, p) => sum + p.metrics.unpaidCount, 0)} unpaid
+                  </span>
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-(--muted)">Gross Referred Sales</div>
+                <div className="mt-0.5 text-lg font-black font-mono text-(--foreground)">
+                  {formatInrFromPaise(collaborators.reduce((sum, p) => sum + p.metrics.grossPaidPaise, 0))}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-(--muted)">Commission Payable / Settled</div>
+                <div className="mt-0.5 text-lg font-black font-mono text-orange-600 dark:text-orange-400">
+                  {formatInrFromPaise(collaborators.reduce((sum, p) => sum + p.metrics.payableCommissionPaise, 0))}
+                  <span className="ml-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    ({formatInrFromPaise(collaborators.reduce((sum, p) => sum + p.metrics.settledCommissionPaise, 0))} settled)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto touch-pan-x" style={{ WebkitOverflowScrolling: "touch" }}>
+              <table className="w-full min-w-160 text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-(--line) bg-(--panel-soft)/70 text-[0.65rem] font-bold uppercase tracking-wider text-(--muted)">
+                    <th className="px-4 py-3">Collaborator</th>
+                    <th className="px-4 py-3">Code &amp; Scope</th>
+                    <th className="px-4 py-3">Clicks</th>
+                    <th className="px-4 py-3">Paid / Unpaid</th>
+                    <th className="px-4 py-3">Gross Sales</th>
+                    <th className="px-4 py-3">Commission (Payable / Settled)</th>
+                    <th className="px-4 py-3 text-right">Links &amp; Portal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {collaborators.map((partner) => {
+                    const portalPath = `/partner/${partner.portalToken}`;
+                    const fullPortalUrl =
+                      typeof window !== "undefined" ? `${window.location.origin}${portalPath}` : `https://runnerup.in${portalPath}`;
+                    return (
+                      <tr key={partner.id} className="border-b border-(--line) last:border-b-0 hover:bg-(--panel-soft)/50 transition-colors">
+                        <td className="px-4 py-3.5">
+                          <div className="font-bold text-(--foreground)">{partner.name}</div>
+                          <div className="text-[11px] text-orange-500 font-semibold">
+                            {partner.instagramHandle}
+                            {partner.phone ? <span className="text-(--muted) font-normal"> · {partner.phone}</span> : null}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="font-mono text-xs font-bold text-(--foreground)">
+                            {partner.code} · {partner.commissionRatePct}%
+                          </div>
+                          {partner.excludedEventSlugs.length > 0 ? (
+                            <div className="mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                              Excludes: {partner.excludedEventSlugs.join(", ")}
+                            </div>
+                          ) : (
+                            <div className="mt-1 text-[10px] text-(--muted)">All events</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono font-bold text-(--foreground)">{partner.clickCount}</td>
+                        <td className="px-4 py-3.5 text-xs">
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">{partner.metrics.paidCount} Paid</span>
+                          {" · "}
+                          <span className="text-amber-500">{partner.metrics.unpaidCount} Unpaid</span>
+                          <div className="text-[10px] text-(--muted) mt-0.5">{partner.metrics.conversionRatePct}% conv.</div>
+                        </td>
+                        <td className="px-4 py-3.5 font-mono font-bold text-(--foreground)">
+                          {formatInrFromPaise(partner.metrics.grossPaidPaise)}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs">
+                          <div className="font-mono font-bold text-orange-600 dark:text-orange-400">
+                            {formatInrFromPaise(partner.metrics.payableCommissionPaise)} payable
+                          </div>
+                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5">
+                            {formatInrFromPaise(partner.metrics.settledCommissionPaise)} settled
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void copyCollaboratorText(`promo:${partner.id}`, partner.promoLink)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-(--line) bg-(--panel-soft) px-2.5 py-1 text-[11px] font-semibold text-(--foreground) hover:border-orange-500/50 cursor-pointer"
+                            >
+                              {copiedKey === `promo:${partner.id}` ? (
+                                <Check className="h-3 w-3 text-emerald-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                              {copiedKey === `promo:${partner.id}` ? "Copied Promo" : "Promo Link"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void copyCollaboratorText(`portal:${partner.id}`, fullPortalUrl)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-(--line) bg-(--panel-soft) px-2.5 py-1 text-[11px] font-semibold text-(--foreground) hover:border-sky-500/50 cursor-pointer"
+                            >
+                              {copiedKey === `portal:${partner.id}` ? (
+                                <Check className="h-3 w-3 text-emerald-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                              {copiedKey === `portal:${partner.id}` ? "Copied Portal" : "Portal Link"}
+                            </button>
+                            <Link
+                              href={portalPath}
+                              target="_blank"
+                              className="inline-flex items-center gap-1 rounded-lg border border-(--line) px-2 py-1 text-[11px] font-semibold text-(--sage) hover:underline"
+                            >
+                              Portal <ExternalLink className="h-3 w-3" />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {(() => {
+              const recentAttributed = collaborators
+                .flatMap((partner) =>
+                  partner.rows.map((row) => ({
+                    ...row,
+                    partnerName: partner.name,
+                    partnerHandle: partner.instagramHandle,
+                  }))
+                )
+                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                .slice(0, 8);
+
+              if (recentAttributed.length === 0) {
+                return (
+                  <div className="px-4 py-3 border-t border-(--line) bg-(--panel-soft)/25 text-xs text-(--muted)">
+                    No referred registrations recorded yet. Live clicks, unpaid checkouts, paid conversions, and 10% commission payouts will appear here automatically.
+                  </div>
+                );
+              }
+
+              return (
+                <div className="border-t border-(--line) p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-(--muted)">
+                      Latest Referred Registrations ({recentAttributed.length})
+                    </span>
+                    <Link href="/admin/partners" className="text-xs font-bold text-(--sage) hover:underline">
+                      Full Attribution Ledger →
+                    </Link>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {recentAttributed.map((row) => (
+                      <div
+                        key={row.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-(--line) bg-(--panel-soft)/40 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-(--foreground) truncate">
+                            #{row.bibNumber} · {row.runnerName}{" "}
+                            <span className="font-normal text-orange-500">via {row.partnerHandle}</span>
+                          </div>
+                          <div className="text-[11px] text-(--muted) truncate">
+                            {row.eventTitle} · {row.distance} · {row.runnerEmail}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-mono font-bold text-(--foreground)">
+                            {row.paymentStatus === "PAID"
+                              ? `${formatInrFromPaise(row.amountPaidPaise)} (${formatInrFromPaise(row.commissionPaise)} comm.)`
+                              : "UNPAID"}
+                          </div>
+                          <div className="text-[10px] text-(--muted)">{formatDateTime(row.createdAt)}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+          </>
+        )}
       </div>
 
       {/* ── RECENT REGISTRATIONS & RECENT PAYMENTS SPLIT ───────── */}

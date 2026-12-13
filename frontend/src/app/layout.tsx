@@ -10,6 +10,7 @@ import { PersistentRegisterCta } from "./components/persistent-register-cta";
 import { Analytics } from "@vercel/analytics/next";
 import { StructuredData } from "./components/structured-data";
 import { MetaPixel } from "./components/meta-pixel";
+import { AffiliateTracker } from "./components/affiliate-tracker";
 import "./globals.css";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://runnerup.in";
@@ -275,6 +276,7 @@ export default function RootLayout({
             afterSignOutUrl="/"
           >
             <ClerkUserSync />
+            <AffiliateTracker />
             {children}
             <FloatingContact />
             <PersistentRegisterCta />

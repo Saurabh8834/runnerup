@@ -13,6 +13,7 @@ import { dashboardRouter } from "./routes/dashboard.routes.js";
 import { eventRouter } from "./routes/event.routes.js";
 import { paymentRouter } from "./routes/payment.routes.js";
 import { prizeRouter } from "./routes/prize.routes.js";
+import { partnerRouter } from "./routes/partner.routes.js";
 import { referralRouter } from "./routes/referral.routes.js";
 import { registrationRouter } from "./routes/registration.routes.js";
 import { subscriberRouter } from "./routes/subscriber.routes.js";
@@ -135,6 +136,7 @@ app.use("/api/certificates", certificateRouter);
 app.use("/api/uploads", uploadRouter);
 app.use("/api/upload", uploadRouter);
 app.use("/api/prizes", prizeRouter);
+app.use("/api/partners", partnerRouter);
 app.use("/api/referrals", referralRouter);
 app.use("/api/subscribers", subscriberRouter);
 

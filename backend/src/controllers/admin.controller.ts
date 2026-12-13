@@ -28,6 +28,7 @@ import {
 } from "../services/certificate.service.js";
 import { sendRegistrationConfirmationEmail, resolveEventMeta } from "../services/email.service.js";
 import { reconcilePaymentsWithRazorpay } from "../services/payment-reconciliation.service.js";
+import { confirmAffiliateAttributionForRegistration } from "../services/partner.service.js";
 import { syncUserAndPaymentData } from "../services/data-sync.service.js";
 import { ensureDefaultEvents } from "../services/event.service.js";
 import { getDownloadStats } from "../services/download-tracker.service.js";
@@ -1107,6 +1108,11 @@ export async function adminMarkRegistrationPaid(
       medalDelivery: true,
     },
   });
+
+  await confirmAffiliateAttributionForRegistration(
+    registration.id,
+    registration.payment?.amountInPaise ?? amount,
+  );
 
   const { eventDates: dates1, eventUrl: eventUrl1 } = resolveEventMeta(registration.event);
 

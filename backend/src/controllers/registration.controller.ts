@@ -13,6 +13,7 @@ import { createRazorpayOrder } from "../services/razorpay.service.js";
 import { upsertUserFromClerk } from "../services/user.service.js";
 import { resolveCouponDiscount } from "./payment.controller.js";
 import { invalidateProofCountsCache, invalidateAdminOverviewCache } from "./admin.controller.js";
+import { attachAffiliateAttribution } from "../services/partner.service.js";
 import { ApiError } from "../utils/api-error.js";
 import { memoryCache } from "../utils/cache.js";
 import { logger } from "../utils/logger.js";
@@ -238,6 +239,19 @@ export async function createRegistration(request: AuthenticatedRequest, response
         order = await generateFreshOrderForRegistration(updated.id, updated.bibNumber, chargedAmount);
       }
 
+      if (payload.affiliateCode) {
+        await attachAffiliateAttribution({
+          registrationId: updated.id,
+          eventId: event.id,
+          eventSlug: event.slug,
+          affiliateCode: payload.affiliateCode,
+          attributionSource: payload.affiliateSource,
+          sourceUrl: payload.sourceUrl,
+          isAlreadyPaid: freeEntry,
+          paidAmountPaise: 0,
+        });
+      }
+
       response.status(200).json({
         data: {
           ...updated,
@@ -313,6 +327,18 @@ export async function createRegistration(request: AuthenticatedRequest, response
       if (!freeEntry) {
         order = await generateFreshOrderForRegistration(raced.id, raced.bibNumber, chargedAmount);
       }
+      if (payload.affiliateCode) {
+        await attachAffiliateAttribution({
+          registrationId: raced.id,
+          eventId: event.id,
+          eventSlug: event.slug,
+          affiliateCode: payload.affiliateCode,
+          attributionSource: payload.affiliateSource,
+          sourceUrl: payload.sourceUrl,
+          isAlreadyPaid: freeEntry,
+          paidAmountPaise: 0,
+        });
+      }
       response.status(200).json({
         data: {
           ...raced,
@@ -361,6 +387,19 @@ export async function createRegistration(request: AuthenticatedRequest, response
   let order = null;
   if (!freeEntry) {
     order = await generateFreshOrderForRegistration(registration.id, registration.bibNumber, chargedAmount);
+  }
+
+  if (payload.affiliateCode) {
+    await attachAffiliateAttribution({
+      registrationId: registration.id,
+      eventId: event.id,
+      eventSlug: event.slug,
+      affiliateCode: payload.affiliateCode,
+      attributionSource: payload.affiliateSource,
+      sourceUrl: payload.sourceUrl,
+      isAlreadyPaid: freeEntry,
+      paidAmountPaise: freeEntry ? 0 : chargedAmount,
+    });
   }
 
   response.status(201).json({

@@ -6,6 +6,7 @@ import {
   type RazorpayCapturedItem,
 } from "./razorpay.service.js";
 import { sendRegistrationConfirmationEmail, resolveEventMeta } from "./email.service.js";
+import { confirmAffiliateAttributionForRegistration } from "./partner.service.js";
 
 let isReconciling = false;
 
@@ -135,6 +136,11 @@ export async function reconcilePaymentsWithRazorpay(options: { count?: number } 
               where: { id: paymentToUpdate.registrationId },
               data: { status: "CONFIRMED" },
             });
+
+            await confirmAffiliateAttributionForRegistration(
+              paymentToUpdate.registrationId,
+              rzp.amount || paymentToUpdate.amountInPaise,
+            );
 
             if (paymentToUpdate.registration?.userId) {
               await prisma.user

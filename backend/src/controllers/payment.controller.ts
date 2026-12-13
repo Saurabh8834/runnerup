@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { syncUserAndPaymentData } from "../services/data-sync.service.js";
 import { sendRegistrationConfirmationEmail, resolveEventMeta } from "../services/email.service.js";
 import { ensureClerkAccountForDbUser } from "../services/user.service.js";
+import { confirmAffiliateAttributionForRegistration } from "../services/partner.service.js";
 import { invalidateAdminOverviewCache } from "./admin.controller.js";
 import {
   createRazorpayOrder,
@@ -497,6 +498,7 @@ export async function verifyPayment(request: Request, response: Response) {
 
       // Ensure Clerk account is provisioned so user can log in without "account not found"
       void ensureClerkAccountForDbUser(registration.userId).catch(() => null);
+      void confirmAffiliateAttributionForRegistration(payment.registrationId, payment.amountInPaise);
 
       if (registration.event?.medalIncluded) {
         await prisma.medalDelivery
@@ -678,6 +680,7 @@ export async function getPaymentStatus(request: Request, response: Response) {
           });
 
           void ensureClerkAccountForDbUser(updatedReg.userId).catch(() => null);
+          void confirmAffiliateAttributionForRegistration(updatedReg.id, updatedPayment.amountInPaise);
         } catch (postPayErr) {
           logger.error("[Webhook] Post-payment task error", { error: postPayErr });
         }
@@ -796,6 +799,7 @@ export async function handleRazorpayWebhook(request: Request, response: Response
           .catch(() => null);
 
         void ensureClerkAccountForDbUser(registration.userId).catch(() => null);
+        void confirmAffiliateAttributionForRegistration(registration.id, payment.amountInPaise);
 
         if (registration.event?.medalIncluded) {
           await prisma.medalDelivery

@@ -46,6 +46,12 @@ import {
   adminUpdateRegistration,
   adminUpdateUserRole,
 } from "../controllers/admin.controller.js";
+import {
+  adminCreatePartner,
+  adminExportPartnerCsv,
+  adminListPartners,
+  adminSettlePartnerEvent,
+} from "../controllers/partner.controller.js";
 import { env } from "../config/env.js";
 import { requireAdmin, requireClerkAuth } from "../middleware/clerk-auth.js";
 import { asyncHandler } from "../utils/async-handler.js";
@@ -143,3 +149,8 @@ adminRouter.delete("/coupons/:id", asyncHandler(adminDeleteCoupon));
 
 adminRouter.get("/subscribers", asyncHandler(adminListSubscribers));
 adminRouter.post("/newsletter/send", asyncHandler(adminSendNewsletter));
+
+adminRouter.get("/partners", asyncHandler(adminListPartners));
+adminRouter.post("/partners", asyncHandler(adminCreatePartner));
+adminRouter.post("/partners/:id/settle", asyncHandler(adminSettlePartnerEvent));
+adminRouter.get("/partners/:id/export", asyncHandler(adminExportPartnerCsv));

@@ -54,7 +54,8 @@ const navGroups: NavGroup[] = [
   {
     label: "Growth",
     items: [
-      { label: "Coupons",    href: "/admin/coupons",    icon: "tag" },
+      { label: "Collaborators", href: "/admin/partners", icon: "users" },
+      { label: "Coupons", href: "/admin/coupons", icon: "tag" },
       { label: "Newsletter", href: "/admin/newsletter", icon: "mail" },
     ],
   },

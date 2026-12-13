@@ -57,9 +57,10 @@ model Event {
   banner           String?
   reward           String?
   highlight        String?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
   registrations    Registration[]
+  affiliateAttribs AffiliateAttribution[]
 }
 
 model Registration {
@@ -85,6 +86,7 @@ model Registration {
   medalDelivery     MedalDelivery?
   payment           Payment?
   proofUpload       ProofUpload?
+  affiliateAttrib   AffiliateAttribution?
   event             Event              @relation(fields: [eventId], references: [id])
   user              User               @relation(fields: [userId], references: [id])
 
@@ -248,6 +250,52 @@ model SiteTestimonial {
 
   @@index([published, showOnHome])
   @@index([sortOrder])
+}
+
+model AffiliatePartner {
+  id                String                 @id @default(cuid())
+  name              String
+  instagramHandle   String
+  code              String                 @unique
+  portalToken       String                 @unique
+  email             String?
+  phone             String?
+  commissionRateBps  Int                    @default(1000)
+  settlementMode     String                 @default("POST_EVENT_ONE_TIME")
+  excludedEventSlugs String[]               @default(["kinetic-run-virtual-challenge-2026"])
+  active             Boolean                @default(true)
+  clickCount        Int                    @default(0)
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  attributions      AffiliateAttribution[]
+
+  @@index([active])
+  @@map("affiliate_partners")
+}
+
+model AffiliateAttribution {
+  id                String           @id @default(cuid())
+  partnerId         String
+  registrationId    String           @unique
+  eventId           String
+  code              String
+  attributionSource String?
+  sourceUrl         String?
+  commissionRateBps Int              @default(1000)
+  commissionPaise   Int              @default(0)
+  status            String           @default("PENDING")
+  settledAt         DateTime?
+  settlementRef     String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  partner           AffiliatePartner @relation(fields: [partnerId], references: [id])
+  registration      Registration     @relation(fields: [registrationId], references: [id])
+  event             Event            @relation(fields: [eventId], references: [id])
+
+  @@index([partnerId, status])
+  @@index([partnerId, eventId])
+  @@index([eventId])
+  @@map("affiliate_attributions")
 }
 
 enum UserRole {

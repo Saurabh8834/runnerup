@@ -60,6 +60,9 @@ export const createRegistrationSchema = z
     pincode: pincodeSchema.optional(),
     referralCode: z.string().min(4).max(12).optional(),
     couponCode: z.string().trim().max(30).optional(),
+    affiliateCode: z.string().trim().max(60).optional(),
+    affiliateSource: z.string().trim().max(120).optional(),
+    sourceUrl: z.string().trim().max(300).optional(),
   })
   .transform((data) => {
     const shippingName = data.shippingName ?? data.name ?? "";

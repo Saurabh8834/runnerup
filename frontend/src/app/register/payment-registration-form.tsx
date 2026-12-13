@@ -33,6 +33,7 @@ import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react
 import { SearchableSelect } from "../components/searchable-select";
 import { PremiumTrustedBrandsCard } from "./payment-badges";
 import { authHeaders, getApiUrl, readApiError, resilientFetch } from "../../lib/api";
+import { getStoredAffiliate } from "../../lib/affiliate";
 import { cn } from "../../lib/cn";
 import { INDIAN_STATES, normalizeIndianState } from "../../lib/indian-states";
 import { ScratchRevealCard } from "../components/scratch-reveal-card";
@@ -873,6 +874,7 @@ function PaymentRegistrationFormInner() {
     setStateVal(stateValue);
     setPincode(pincodeVal);
 
+    const storedAffiliate = getStoredAffiliate();
     const payload: Record<string, unknown> = {
       name: fullName,
       phone: phoneVal,
@@ -894,6 +896,9 @@ function PaymentRegistrationFormInner() {
       state: stateValue,
       pincode: pincodeVal,
       couponCode: appliedCoupon?.code || undefined,
+      affiliateCode: storedAffiliate?.code || undefined,
+      affiliateSource: storedAffiliate?.attributionSource || undefined,
+      sourceUrl: storedAffiliate?.sourceUrl || undefined,
     };
 
     setStatus("creating");
