@@ -87,8 +87,8 @@ export const kineticRunEvent: PublicEvent = {
     "Turn your energy into unstoppable momentum. Challenge your limits across India, conquer your distance, and claim your exclusive 3D sculpted Kinetic Finisher Medal.",
   highlight: "National Virtual Challenge · 10–15 Dec · Limited Edition 3D Winged Kinetic Medal",
   banner: "Kinetic Run Virtual Challenge",
-  bannerImageUrl: "/images/kinetic-run-medal-front.webp",
-  medalImageUrl: "/images/kinetic-run-medal-front.webp",
+  bannerImageUrl: "/images/kinetic-run-medal-front.webp?v=2",
+  medalImageUrl: "/images/kinetic-run-medal-front.webp?v=2",
   reward: "Die-Cast Solid Metal Finisher Medal + Premium Podium Hoodie + Digital Bib + Certificate",
   showCouponOnCard: false,
   status: "upcoming",
@@ -339,8 +339,8 @@ export function getEventMedalImages(slug: string): { front: string; back: string
   }
   if (slug.includes("kinetic") || slug.includes("krun")) {
     return {
-      front: "/images/kinetic-run-medal-front.webp",
-      back: "/images/kinetic-run-medal-back.webp",
+      front: "/images/kinetic-run-medal-front.webp?v=2",
+      back: "/images/kinetic-run-medal-back.webp?v=2",
     };
   }
   if (
@@ -373,7 +373,7 @@ export function getEventMedalImage(slug: string): string {
     return "/images/farmers-day-medal-front.webp";
   }
   if (slug.includes("kinetic") || slug.includes("krun")) {
-    return "/images/kinetic-run-medal-front.webp";
+    return "/images/kinetic-run-medal-front.webp?v=2";
   }
   if (
     slug.includes("cancer") ||

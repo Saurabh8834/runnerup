@@ -862,15 +862,15 @@ export async function renderStoryCanvas(data: StoryRenderData): Promise<HTMLCanv
         ? "/images/iaf-medal-back.png"
         : "/images/iaf-medal-front.png"
       : data.medalSide === "back"
-        ? "/images/kinetic-run-medal-back.png"
-        : "/images/kinetic-run-medal-front.png";
+        ? "/images/kinetic-run-medal-back.png?v=2"
+        : "/images/kinetic-run-medal-front.png?v=2";
 
   try {
     let medalImg: HTMLImageElement;
     try {
       medalImg = await loadImage(medalSrc);
     } catch {
-      const fallbackSrc = medalSrc.endsWith(".png")
+      const fallbackSrc = medalSrc.includes(".png")
         ? medalSrc.replace(".png", ".webp")
         : medalSrc.replace(".webp", ".png");
       medalImg = await loadImage(fallbackSrc);

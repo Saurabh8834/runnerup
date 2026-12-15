@@ -170,14 +170,14 @@ export function mapApiEventToPublic(
       event.bannerImageUrl ??
       staticMatch?.bannerImageUrl ??
       (isFarmersDay ? "/images/farmers-day-medal-front.webp" : undefined) ??
-      (isKineticRun ? "/images/kinetic-run-medal-front.webp" : undefined) ??
+      (isKineticRun ? "/images/kinetic-run-medal-front.webp?v=2" : undefined) ??
       (isCancerAwareness ? "/images/cancer-awareness-medal-front-4k.png" : undefined) ??
       (isAirForce ? "/images/event-medal.webp" : undefined),
     medalImageUrl:
       (event as { medalImageUrl?: string }).medalImageUrl ??
       staticMatch?.medalImageUrl ??
       (isFarmersDay ? "/images/farmers-day-medal-front.webp" : undefined) ??
-      (isKineticRun ? "/images/kinetic-run-medal-front.webp" : undefined) ??
+      (isKineticRun ? "/images/kinetic-run-medal-front.webp?v=2" : undefined) ??
       (isCancerAwareness ? "/images/cancer-awareness-medal-front-4k.png" : undefined) ??
       (isAirForce ? "/images/event-medal.webp" : undefined),
     reward:
@@ -290,7 +290,7 @@ export const fetchOpenEvents = cache(async function fetchOpenEvents(options?: {
             featured: true,
             phase: "upcoming",
             registrationOpen: true,
-            bannerImageUrl: "/images/kinetic-run-medal-front.webp",
+            bannerImageUrl: "/images/kinetic-run-medal-front.webp?v=2",
           } as ApiEvent);
         }
         const openRows = rows.filter((r) => !r.slug.includes("cancer") && !r.slug.includes("air-force") && (IS_FARMERS_DAY_LIVE || !r.slug.includes("farmer")));

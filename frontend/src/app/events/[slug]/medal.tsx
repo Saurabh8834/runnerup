@@ -75,7 +75,7 @@ export function Medal3DViewer({
     if (isFarmersDay) {
       setFrontImg("/images/farmers-day-medal-front.png");
     } else if (isKineticRun) {
-      setFrontImg("/images/kinetic-run-medal-front.png");
+      setFrontImg("/images/kinetic-run-medal-front.png?v=2");
     } else if (isCancerAwareness) {
       setFrontImg("/images/cancer-awareness-medal-front.png");
     } else if (isAirForce) {
@@ -89,7 +89,7 @@ export function Medal3DViewer({
     if (isFarmersDay) {
       setBackImg("/images/farmers-day-medal-back.png");
     } else if (isKineticRun) {
-      setBackImg("/images/kinetic-run-medal-back.png");
+      setBackImg("/images/kinetic-run-medal-back.png?v=2");
     } else if (isCancerAwareness) {
       setBackImg("/images/cancer-awareness-medal-back.png");
     } else if (isAirForce) {

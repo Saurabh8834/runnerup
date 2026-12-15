@@ -124,7 +124,7 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
     (isFarmersDay
       ? "/images/farmers-day-medal-card.webp"
       : isKineticRun
-        ? "/images/kinetic-run-medal-card.webp"
+        ? "/images/kinetic-run-medal-card.webp?v=2"
         : isCancerAwareness
           ? "/images/cancer-awareness-medal-front.webp"
           : isAirForce
@@ -143,7 +143,7 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
       (isFarmersDay
         ? "/images/farmers-day-medal-card.webp"
         : isKineticRun
-          ? "/images/kinetic-run-medal-card.webp"
+          ? "/images/kinetic-run-medal-card.webp?v=2"
           : isCancerAwareness
             ? "/images/cancer-awareness-medal-front.webp"
             : isAirForce
@@ -206,7 +206,7 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
                 const fallback = isFarmersDay
                   ? "/images/farmers-day-medal-card.png"
                   : isKineticRun
-                  ? "/images/kinetic-run-medal-card.png"
+                  ? "/images/kinetic-run-medal-card.png?v=2"
                   : isCancerAwareness
                   ? "/images/cancer-awareness-medal-front.png"
                   : "/images/iaf-medal-front.png";

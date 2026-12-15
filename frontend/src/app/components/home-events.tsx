@@ -69,7 +69,7 @@ function EventCard({ event, index }: { event: PublicEvent; index: number }) {
 
   const resolvePoster = (slug: string, bannerUrl?: string) => {
     if (isFarmersDay) return "/images/farmers-day-medal-card.webp";
-    if (isKineticRun) return "/images/kinetic-run-medal-card.webp";
+    if (isKineticRun) return "/images/kinetic-run-medal-card.webp?v=2";
     if (isCancerAwareness) return "/images/cancer-awareness-medal-front.webp";
     if (isAirForce) return "/images/iaf-medal-front-card.webp";
     if (bannerUrl && !bannerUrl.includes("res.cloudinary.com") && !bannerUrl.endsWith("-4k.png")) return bannerUrl;
@@ -139,7 +139,7 @@ function EventCard({ event, index }: { event: PublicEvent; index: number }) {
                 const fallback = isFarmersDay
                   ? "/images/farmers-day-medal-card.png"
                   : isKineticRun
-                  ? "/images/kinetic-run-medal-card.png"
+                  ? "/images/kinetic-run-medal-card.png?v=2"
                   : isCancerAwareness
                   ? "/images/cancer-awareness-medal-front.png"
                   : "/images/iaf-medal-front.png";
