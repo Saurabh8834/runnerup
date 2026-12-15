@@ -53,7 +53,7 @@ export async function ensureDefaultEvents() {
   for (const event of defaultEvents) {
     const existing = await prisma.event.findUnique({
       where: { slug: event.slug },
-      select: { id: true },
+      select: { id: true, endsAt: true, proofClosesAt: true, highlight: true, status: true },
     });
     if (!existing) {
       await prisma.event.create({
@@ -62,6 +62,22 @@ export async function ensureDefaultEvents() {
           activityTypes: event.activityTypes ?? ["running", "cycling", "walking"],
           medalIncluded: event.medalIncluded ?? true,
           benefits: event.benefits ?? [],
+        },
+      });
+    } else if (
+      event.slug === "kinetic-run-virtual-challenge-2026" &&
+      (existing.endsAt.getTime() !== event.endsAt.getTime() ||
+        existing.proofClosesAt.getTime() !== event.proofClosesAt.getTime() ||
+        existing.highlight !== event.highlight ||
+        existing.status !== event.status)
+    ) {
+      await prisma.event.update({
+        where: { id: existing.id },
+        data: {
+          endsAt: event.endsAt,
+          proofClosesAt: event.proofClosesAt,
+          highlight: event.highlight,
+          status: event.status,
         },
       });
     }

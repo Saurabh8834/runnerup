@@ -46,7 +46,7 @@ export function EventReviews() {
   };
 
   return (
-    <section className="section border-b border-(--line)">
+    <section id="reviews" className="section scroll-mt-24 border-b border-(--line)">
       <div className="container-page">
         <div className="flex items-end justify-between gap-4">
           <SectionHeader

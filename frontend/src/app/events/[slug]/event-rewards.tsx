@@ -182,7 +182,7 @@ export function EventRewards({ event }: { event?: PublicEvent }) {
   ];
 
   return (
-    <section id="rewards" className="scroll-mt-20 border-b border-white/10 py-10 sm:py-14 bg-black/40">
+    <section id="rewards" className="scroll-mt-24 border-b border-white/10 py-10 sm:py-14 bg-black/40">
       <div className="container-page max-w-6xl mx-auto px-4 sm:px-6">
         <SectionHeader
           eyebrow={isFarmersDay ? "Farmers Day Official Kit" : "What you receive"}

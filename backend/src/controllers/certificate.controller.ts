@@ -73,7 +73,7 @@ export async function verifyCertificate(request: Request, response: Response) {
     if (isTargetKinetic) {
       throw new ApiError(
         403,
-        "Certificate locked. The Kinetic Run Virtual Challenge takes place on 10–15 December 2026. Official verified finisher certificates unlock automatically after the challenge concludes on 15 December.",
+        "Certificate locked. The Kinetic Run Virtual Challenge takes place on 10–20 December 2026. Official verified finisher certificates unlock automatically after the challenge concludes on 20 December.",
       );
     }
     if (isTargetFarmers) {

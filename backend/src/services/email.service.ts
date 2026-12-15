@@ -59,7 +59,7 @@ export function resolveEventMeta(event?: {
   if (eventKind === "farmers") {
     eventDates = "23–30 December 2026";
   } else if (eventKind === "kinetic") {
-    eventDates = "10–15 December 2026";
+    eventDates = "10–20 December 2026";
   } else if (eventKind === "cancer") {
     eventDates = "7–17 November 2026";
   } else if (eventKind === "iaf") {
@@ -166,7 +166,7 @@ export function buildConfirmationHtml(payload: RegistrationEmailPayload) {
   const eventDates = isFarmersDay
     ? "23–30 December 2026"
     : isKinetic
-      ? (payload.eventDates || "10–15 December 2026")
+      ? (payload.eventDates || "10–20 December 2026")
       : isCancerEvent
         ? (payload.eventDates || "7–17 November 2026")
         : isExplicitIaf
@@ -237,7 +237,7 @@ export function buildConfirmationHtml(payload: RegistrationEmailPayload) {
   const rewardPara = isFarmersDay
     ? "Once the event concludes (30 Dec) and your activity proof is verified, your exclusive dual-sided 3D Sculpted Farmers Day Finisher Medal ('Respect the Hands That Feed Us' & 'Live Long Farmers') with green satin ribbon, Custom Keepsake Keychain, Collectible Fridge Magnet, and official QR e-certificate will be delivered directly to your doorstep with free pan-India courier. Top 3 podium finishers also win an exclusive Premium RunnerUp Hoodie!"
     : isKinetic
-      ? "Once the event concludes (15 Dec) and your activity proof is verified, your exclusive 3D sculpted Kinetic Finisher Medal with premium strap will be delivered directly to your doorstep with free pan-India courier."
+      ? "Once the event concludes (20 Dec), proof submissions close (21 Dec, 11:59 AM IST), and your activity proof is verified, your exclusive 3D sculpted Kinetic Finisher Medal with premium strap will be delivered directly to your doorstep with free pan-India courier."
       : isCancerEvent
         ? "Once the event concludes (17 Nov) and your activity proof is verified, your authentic 3D Die-Cast Metal Medal with commemorative lanyard will be delivered directly to your doorstep with free pan-India courier."
         : isExplicitIaf
@@ -380,7 +380,7 @@ export function buildConfirmationHtml(payload: RegistrationEmailPayload) {
                   <li style="margin-bottom:8px;"><strong>Complete your chosen distance</strong> (${payload.distance}) anytime during the event window (<strong>${eventDates}</strong>) by running, walking, or cycling.</li>
                   <li style="margin-bottom:8px;"><strong>Complete your activity anywhere</strong>, at your convenience, on roads, trails, parks, or treadmill.</li>
                   <li style="margin-bottom:8px;"><strong>Track your activity</strong> using Strava, Nike Run Club, Garmin, Apple Fitness, or any fitness app.</li>
-                  <li style="margin-bottom:0;"><strong>Upload a screenshot</strong> of your activity on RunnerUp.in from your Athlete Dashboard during the official submission window.</li>
+                  <li style="margin-bottom:0;"><strong>Upload a screenshot</strong> of your activity on RunnerUp.in from your Athlete Dashboard ${isKinetic ? "before <strong>21 December 2026, 11:59 AM IST</strong> (official leaderboard goes live on <strong>21 December at 6:00 PM IST</strong>)" : "during the official submission window"}.</li>
                 </ol>
               </div>
 

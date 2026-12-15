@@ -372,7 +372,14 @@ export default function PrizeBibPage() {
           : prev,
       );
 
-      setProofSubmitSuccess("🎉 GPS proof submitted successfully! Your activity is now under review for certificate and medal.");
+      const isKineticEvent =
+        data?.event?.slug?.includes("kinetic") ||
+        data?.event?.title?.toLowerCase()?.includes("kinetic");
+      setProofSubmitSuccess(
+        isKineticEvent
+          ? "🎉 GPS proof submitted successfully! Last proof submission window is 21 Dec at 11:59 AM IST, and the official leaderboard goes live on 21 Dec at 6:00 PM IST."
+          : "🎉 GPS proof submitted successfully! Your activity is now under review for certificate and medal.",
+      );
       setProofFile(null);
       setProofFileName(null);
       setProofPreviewUrl(null);
@@ -571,6 +578,8 @@ export default function PrizeBibPage() {
                             {data.proof?.submittedAt
                               ? `Uploaded on ${new Date(data.proof.submittedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
                               : "Your GPS activity screenshot is saved in our audit queue."}
+                            {(data.event.slug.includes("kinetic") || data.event.title.toLowerCase().includes("kinetic")) &&
+                              " · Last submission: 21 Dec, 11:59 AM IST · Leaderboard live: 21 Dec, 6:00 PM IST."}
                           </p>
                         </div>
                       </div>
@@ -627,8 +636,14 @@ export default function PrizeBibPage() {
                     const isOldAirForce =
                       data.event.slug.includes("air-force") ||
                       data.event.title.toLowerCase().includes("air force");
+                    const isKineticEvent =
+                      data.event.slug.includes("kinetic") ||
+                      data.event.title.toLowerCase().includes("kinetic");
+                    const isKineticClosed =
+                      isKineticEvent &&
+                      Date.now() > new Date("2026-12-21T11:59:59+05:30").getTime();
 
-                    if (isOldAirForce) {
+                    if (isOldAirForce || isKineticClosed) {
                       return (
                         <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5 sm:p-6 shadow-sm">
                           <div className="flex items-center gap-3">
@@ -638,7 +653,9 @@ export default function PrizeBibPage() {
                             <div>
                               <h2 className="text-base font-bold text-(--foreground)">Proof Submission Closed</h2>
                               <p className="text-xs text-(--muted) mt-0.5">
-                                GPS activity proof submission for the Indian Air Force Day Virtual Marathon officially closed at 11:00 AM IST on 31 October 2026.
+                                {isKineticClosed
+                                  ? "GPS activity proof submission for Kinetic Run Virtual Challenge 2026 closed at 11:59 AM IST on 21 December 2026."
+                                  : "GPS activity proof submission for the Indian Air Force Day Virtual Marathon officially closed at 11:00 AM IST on 31 October 2026."}
                               </p>
                             </div>
                           </div>
@@ -656,6 +673,11 @@ export default function PrizeBibPage() {
                             <h2 className="text-base font-bold text-(--foreground)">Submit Activity Proof</h2>
                             <p className="text-xs text-(--muted)">
                               Completed your run, walk, or ride? Upload your GPS screenshot from Strava, Garmin, etc. to claim your finisher medal and e-certificate.
+                              {isKineticEvent && (
+                                <span className="mt-1 block font-semibold text-amber-400">
+                                  Last submission window: 21 Dec 2026, 11:59 AM IST · Leaderboard live: 21 Dec, 6:00 PM IST.
+                                </span>
+                              )}
                             </p>
                           </div>
                         </div>

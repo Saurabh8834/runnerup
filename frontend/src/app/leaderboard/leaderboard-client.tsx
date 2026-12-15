@@ -358,7 +358,7 @@ export function LeaderboardClient({
   }, []);
 
   // Event-specific Leaderboard reveal target timestamp:
-  // - Kinetic Run Virtual Challenge (10–15 Dec 2026): Strictly locked / under seal until 18 Dec 2026
+  // - Kinetic Run Virtual Challenge (10–20 Dec 2026): Proof closes 21 Dec 11:59 AM IST; leaderboard live 21 Dec 2026 at 6:00 PM IST
   // - National Cancer Awareness Day Challenge (7–17 Nov 2026): Reveals 18 Nov 2026, 12:00 AM IST (Midnight 17/18 Nov)
   // - Concluded events (e.g. Indian Air Force Day 25–31 Oct): Revealed 31 Oct 2026, 12:00 PM IST
   const isDev = process.env.NODE_ENV !== "production";
@@ -378,7 +378,7 @@ export function LeaderboardClient({
 
   const targetRevealTime = useMemo(() => {
     if (isKineticEvent) {
-      return new Date("2026-12-18T12:00:00+05:30").getTime();
+      return new Date("2026-12-21T18:00:00+05:30").getTime();
     }
     return 0; // Concluded events (Cancer & IAF) are 100% live for everyone
   }, [isKineticEvent]);
@@ -996,7 +996,7 @@ export function LeaderboardClient({
                           Leaderboard Standings Under Seal
                         </h3>
                         <p className="mt-2 text-xs sm:text-sm text-[#244855] max-w-lg mx-auto leading-relaxed font-medium">
-                          Registrations are currently active! The Kinetic Run Virtual Challenge takes place on 10–15 December 2026. The official GPS-verified leaderboard and category standings will unlock on 18 December at 12:00 PM IST after all activity proofs are audited.
+                          Registrations are currently active! The Kinetic Run Virtual Challenge takes place on 10–20 December 2026 (last proof submission window: 21 December at 11:59 AM IST). The official GPS-verified leaderboard and category standings will go live on 21 December at 6:00 PM IST after all activity proofs are audited.
                         </p>
                       </div>
                     </div>
@@ -1225,7 +1225,7 @@ export function LeaderboardClient({
                           Participant Roster Under Seal
                         </h3>
                         <p className="mt-2 text-xs sm:text-sm text-[#244855] max-w-lg mx-auto leading-relaxed font-medium">
-                          Registrations are currently active! The Kinetic Run Virtual Challenge takes place on 10–15 December 2026. The official challenge roster will unlock on 18 December after the event concludes.
+                          Registrations are currently active! The Kinetic Run Virtual Challenge takes place on 10–20 December 2026 (last proof submission window: 21 December at 11:59 AM IST). The official challenge roster will go live on 21 December at 6:00 PM IST after the event concludes.
                         </p>
                       </div>
                     </div>

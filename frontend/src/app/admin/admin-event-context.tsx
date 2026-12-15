@@ -47,8 +47,8 @@ export const DEFAULT_REAL_EVENTS: EventScopeItem[] = [
     slug: "kinetic-run-virtual-challenge-2026",
     status: "OPEN",
     startsAt: "2026-12-10T00:00:00.000Z",
-    endsAt: "2026-12-15T23:59:59.000Z",
-    proofClosesAt: "2026-12-17T23:59:59.000Z",
+    endsAt: "2026-12-20T23:59:59.000Z",
+    proofClosesAt: "2026-12-21T06:29:59.000Z",
   },
   {
     id: "cmvy7nj4o0000dhwgu9iwpjvq",

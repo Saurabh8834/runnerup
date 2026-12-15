@@ -62,8 +62,8 @@ export const defaultEvents: DefaultEvent[] = [
     description:
       "Turn your energy into unstoppable momentum. Challenge your limits across India, conquer your distance, and claim your exclusive 3D sculpted Kinetic Finisher Medal.",
     startsAt: new Date("2026-12-10T00:00:00.000Z"),
-    endsAt: new Date("2026-12-15T23:59:59.000Z"),
-    proofClosesAt: new Date("2026-12-17T23:59:59.000Z"),
+    endsAt: new Date("2026-12-20T23:59:59.000Z"),
+    proofClosesAt: new Date("2026-12-21T06:29:59.000Z"),
     distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
     priceInPaise: 49900, // ₹499
     status: "OPEN",
@@ -75,7 +75,7 @@ export const defaultEvents: DefaultEvent[] = [
     medalImageUrl: "/images/kinetic-run-medal-front.webp?v=2",
     banner: "Kinetic Run Virtual Challenge 2026",
     reward: "Die-Cast Solid Metal Finisher Medal + Digital Race Bib + E-Certificate",
-    highlight: "Run, Walk or Cycle Pan-India · 10–15 Dec 2026",
+    highlight: "Run, Walk or Cycle Pan-India · 10–20 Dec 2026",
     benefits: [
       "100% Solid Metal Kinetic Finisher Medal Included",
       "Official Digital Race Bib with Unique Number",

@@ -104,7 +104,7 @@ export default function KineticRunPreviewPage() {
         const canvas = await renderCertCanvas({
           runnerName: runnerName || "RUNNER",
           distance: distance || "5 KM",
-          dateStr: "15 Dec 2026",
+          dateStr: "20 Dec 2026",
           category: "Running",
           isKineticEvent: true,
         });
@@ -184,7 +184,7 @@ export default function KineticRunPreviewPage() {
 
   const getStoryCaption = () => {
     if (storyMode === "pledge") {
-      return `⚡ Just accepted the Kinetic Run Virtual Challenge 2026! Conquering ${distance} from 10–15 Dec. Official Bib #${"KRUN-1001"}. Who's running with me? Register at https://runnerup.in/events/kinetic-run-virtual-challenge-2026 🏃🔥 @runnerup.in`;
+      return `⚡ Just accepted the Kinetic Run Virtual Challenge 2026! Conquering ${distance} from 10–20 Dec. Official Bib #${"KRUN-1001"}. Who's running with me? Register at https://runnerup.in/events/kinetic-run-virtual-challenge-2026 🏃🔥 @runnerup.in`;
     }
     return `🏆 Finished the Kinetic Run Virtual Challenge 2026! Conquered ${distance} in ${storyTime} (Pace ${storyPace}). Verified ${storyTier} athlete. Check out the 3D medal at https://runnerup.in/events/kinetic-run-virtual-challenge-2026 ⚡🏅 @runnerup.in`;
   };
@@ -298,7 +298,7 @@ export default function KineticRunPreviewPage() {
               <dl className="space-y-1.5 text-xs sm:text-sm">
                 <div className="flex justify-between py-1 border-b border-white/5">
                   <dt className="text-slate-400">Target Dates:</dt>
-                  <dd className="font-semibold text-white">10–15 December 2026</dd>
+                  <dd className="font-semibold text-white">10–20 December 2026</dd>
                 </div>
                 <div className="flex justify-between py-1 border-b border-white/5">
                   <dt className="text-slate-400">Distances:</dt>

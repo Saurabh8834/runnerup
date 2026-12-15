@@ -154,7 +154,7 @@ function PostPaymentRevealLabContent() {
                   onChange={(e) => setEventChoice(e.target.value as "kinetic" | "cancer")}
                   className="bg-black/50 border border-white/20 rounded-lg px-3 py-1.5 text-xs font-bold text-white"
                 >
-                  <option value="kinetic">⚡ Kinetic Run (10–15 Dec)</option>
+                  <option value="kinetic">⚡ Kinetic Run (10–20 Dec)</option>
                   <option value="cancer">🎗️ Cancer Awareness (7–17 Nov)</option>
                 </select>
               </div>

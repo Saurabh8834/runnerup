@@ -619,7 +619,7 @@ export function ScratchRevealCard({
               🔒 Event In Progress · Official Policy
             </span>
             <p className="text-[11px] text-slate-300 leading-snug">
-              Your official high-resolution digital race bib and verified e-certificate unlock automatically on your dashboard after the challenge concludes on <strong className="text-white">{isKinetic ? "15 Dec 2026" : "17 Nov 2026"}</strong>.
+              Your official high-resolution digital race bib and verified e-certificate unlock automatically on your dashboard after the challenge concludes on <strong className="text-white">{isKinetic ? "20 Dec 2026" : "17 Nov 2026"}</strong>.
             </p>
           </div>
 

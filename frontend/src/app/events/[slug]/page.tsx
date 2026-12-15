@@ -6,10 +6,12 @@ import { PageShell } from "../../components/app-shell";
 import { allPublicEvents } from "../../data/events";
 import { fetchEventBySlug } from "../../../lib/events-api";
 import { EventHero } from "./event-hero";
+import { EventQuickNav, EventOverview } from "./event-overview";
 import { EventStats } from "./event-stats";
 import { EventWhy } from "./event-why";
 import { EventRewards } from "./event-rewards";
 import { EventHow } from "./event-how";
+import { EventGuideHub } from "./event-guide-hub";
 import { EventSelect } from "./event-select";
 import { EventCompare } from "./event-compare";
 import { EventCommunity } from "./event-community";
@@ -85,7 +87,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export const revalidate = 3600; // 1 hour ISR cache to preserve Vercel free tier quota
+export const revalidate = 60; // 1 minute ISR cache so event date/status updates propagate promptly
 
 export async function generateStaticParams() {
   return allPublicEvents.map((evt) => ({
@@ -302,11 +304,15 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
         ) : (
           <>
             <EventHero event={event} isPast={false} />
+            <EventQuickNav />
+            <EventOverview event={event} />
             <EventRewards event={event} />
             <EventHow event={event} />
+            <EventGuideHub event={event} />
+            <EventCompare />
             <EventReviews />
 
-            <section className="section border-b border-(--line)">
+            <section id="faq" className="section scroll-mt-24 border-b border-(--line)">
               <div className="container-page">
                 <SectionHeader
                   eyebrow="Questions"

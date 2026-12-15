@@ -80,12 +80,12 @@ export const farmersDayEvent: PublicEvent = {
 export const kineticRunEvent: PublicEvent = {
   name: "Kinetic Run Virtual Challenge 2026",
   slug: "kinetic-run-virtual-challenge-2026",
-  date: "10–15 December 2026",
+  date: "10–20 December 2026",
   distance: "1.5 km / 3 km / 5 km / 10 km / 21 km",
   price: "Rs. 499",
   description:
     "Turn your energy into unstoppable momentum. Challenge your limits across India, conquer your distance, and claim your exclusive 3D sculpted Kinetic Finisher Medal.",
-  highlight: "National Virtual Challenge · 10–15 Dec · Limited Edition 3D Winged Kinetic Medal",
+  highlight: "National Virtual Challenge · 10–20 Dec · Limited Edition 3D Winged Kinetic Medal",
   banner: "Kinetic Run Virtual Challenge",
   bannerImageUrl: "/images/kinetic-run-medal-front.webp?v=2",
   medalImageUrl: "/images/kinetic-run-medal-front.webp?v=2",
@@ -95,7 +95,7 @@ export const kineticRunEvent: PublicEvent = {
   compareAtPrice: "Rs. 799",
   activityTypes: ["running", "walking", "cycling"],
   startsAt: "2026-12-10T00:00:00.000Z",
-  endsAt: "2026-12-15T23:59:59.000Z",
+  endsAt: "2026-12-20T23:59:59.000Z",
   benefits: [
     "Die-Cast Solid Metal Kinetic Finisher Ribbon Medal with 3D Wings",
     "Official Digital Race Bib with Unique KRUN Number",

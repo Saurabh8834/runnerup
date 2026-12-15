@@ -309,7 +309,7 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
               <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />
               <span>Official 3D Sculpted Finisher Kit</span>
             </span>
-            <span className="font-mono text-emerald-400 font-extrabold">10–15 Dec 2026</span>
+            <span className="font-mono text-emerald-400 font-extrabold">10–20 Dec 2026</span>
           </div>
         ) : isCancerAwareness || isClosed ? (
           <div className="mb-3 inline-flex items-center gap-1.5 text-[0.72rem] font-semibold text-rose-400">

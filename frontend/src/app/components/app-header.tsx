@@ -590,7 +590,7 @@ export function AppHeader() {
                           Kinetic Run 2026
                         </p>
                         <p className="text-[11px] text-amber-300 font-semibold truncate leading-tight mt-0.5">
-                          Active Challenge · 10–15 Dec
+                          Active Challenge · 10–20 Dec
                         </p>
                       </div>
                     </div>

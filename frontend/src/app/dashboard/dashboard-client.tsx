@@ -153,6 +153,14 @@ function canUpload(reg: Registration) {
   // Proof submission window for National Cancer Awareness Day Challenge closed on 17 Nov 11:59 PM IST
   if (isCancerEvent) return false;
 
+  const isKineticEvent =
+    reg.event?.slug?.includes("kinetic") ||
+    reg.event?.title?.toLowerCase()?.includes("kinetic");
+
+  if (isKineticEvent && Date.now() > new Date("2026-12-21T11:59:59+05:30").getTime()) {
+    return false;
+  }
+
   if (reg.proofStatus === "APPROVED") return false;
 
   return isEligible(reg);
@@ -308,7 +316,7 @@ export function DashboardClient() {
       return;
     }
     if (isKinetic) {
-      alert("Digital race bibs will unlock automatically after the challenge concludes on 15 December 2026.");
+      alert("Digital race bibs will unlock automatically after the challenge concludes on 20 December 2026.");
       return;
     }
 
@@ -348,7 +356,7 @@ export function DashboardClient() {
       return;
     }
     if (isKinetic) {
-      alert("Finisher certificates will unlock automatically after the challenge concludes on 15 December 2026.");
+      alert("Finisher certificates will unlock automatically after the challenge concludes on 20 December 2026.");
       return;
     }
 
@@ -615,7 +623,7 @@ export function DashboardClient() {
       const isIaf = !isFarmers && !isKinetic && (slugLower.includes("air-force") || slugLower.includes("airforce") || titleLower.includes("air force"));
       const isCancer = !isFarmers && !isKinetic && (slugLower.includes("cancer") || titleLower.includes("cancer"));
 
-      // Upcoming Challenges (Kinetic 10-15 Dec, Farmers Day 23-30 Dec): strictly locked from Trophy Cabinet until concluded
+      // Upcoming Challenges (Kinetic 10-20 Dec, Farmers Day 23-30 Dec): strictly locked from Trophy Cabinet until concluded
       if (isKinetic || isFarmers) {
         return false;
       }
@@ -733,10 +741,18 @@ export function DashboardClient() {
       return;
     }
 
+    const isKineticEvent =
+      activeReg?.event?.slug?.includes("kinetic") ||
+      activeReg?.event?.title?.toLowerCase()?.includes("kinetic");
+    if (isKineticEvent && Date.now() > new Date("2026-12-21T11:59:59+05:30").getTime()) {
+      setProofError("GPS proof submission window for Kinetic Run Virtual Challenge 2026 closed on 21 December 2026 at 11:59 AM IST.");
+      return;
+    }
+
     try {
       const token = await getToken();
       if (!token) throw new Error("Please sign in again to submit proof.");
-      let url = proofUrl.trim();
+      let url = proofUrl.trim() || activeReg?.proofUpload?.activityImageUrl?.trim() || "";
 
       const errors = validateProofForm({
         proofUrl: url,
@@ -1347,7 +1363,7 @@ export function DashboardClient() {
                                 : isKineticEvent
                                 ? isVerified
                                   ? "Medal Verified"
-                                  : "Dispatches Post-Event (15 Dec)"
+                                  : "Dispatches Post-Event (20 Dec)"
                                 : isCancerEvent
                                 ? isCertReady
                                   ? "Certificate Ready"
@@ -1464,6 +1480,8 @@ export function DashboardClient() {
                                     ? "⚠️ Please review the note below and upload a clearer GPS activity screenshot."
                                     : isCancerEvent
                                     ? "✅ You are all set! Your GPS activity screenshot is securely saved and verified. Official Finisher Certificates and 3D Sculpted Medals are being prepared following event conclusion!"
+                                    : isKineticEvent
+                                    ? "✅ Your GPS activity screenshot is saved and queued for audit. Proof submission closes on 21 Dec at 11:59 AM IST, and the official leaderboard goes live on 21 Dec at 6:00 PM IST!"
                                     : "✅ Your GPS activity screenshot is verified and queued for post-event arbiter review. No further action needed!"}
                                 </p>
                                 {reg.proofUpload.activityImageUrl && (
@@ -1619,6 +1637,8 @@ export function DashboardClient() {
                                     setProofMessage(null);
                                     setProofError(null);
                                     if (opening) {
+                                      setProofUrl("");
+                                      setProofFileName(null);
                                       setSourceApp(reg.proofUpload?.sourceApp || "Strava");
                                       if (reg.finishTimeSeconds && reg.finishTimeSeconds > 0) {
                                         const h = Math.floor(reg.finishTimeSeconds / 3600);
@@ -1627,6 +1647,10 @@ export function DashboardClient() {
                                         setFinishHours(h > 0 ? String(h).padStart(2, "0") : "");
                                         setFinishMinutes(String(m).padStart(2, "0"));
                                         setFinishSeconds(String(s).padStart(2, "0"));
+                                      } else {
+                                        setFinishHours("");
+                                        setFinishMinutes("");
+                                        setFinishSeconds("");
                                       }
                                     }
                                   }}
@@ -1688,6 +1712,11 @@ export function DashboardClient() {
 
                             <div className="rounded-2xl border border-sky-400/30 bg-sky-500/10 p-2.5 text-[0.72rem] text-sky-200">
                               💡 <strong>Tip for mobile runners:</strong> Take a screenshot of your Strava, Nike, or Garmin run summary. Screenshots upload instantly in HD!
+                              {isKineticEvent && (
+                                <span className="mt-1 block text-amber-200 font-semibold">
+                                  ⏰ Last submission window: 21 Dec 2026, 11:59 AM IST · Leaderboard goes live: 21 Dec, 6:00 PM IST.
+                                </span>
+                              )}
                             </div>
 
                             {proofError && (
@@ -1707,6 +1736,14 @@ export function DashboardClient() {
                                     src={reg.proofUpload.activityImageUrl}
                                     alt="Currently uploaded proof"
                                     className="h-full w-full object-cover"
+                                    fallbackContent={
+                                      <div className="flex h-full w-full flex-col items-center justify-center bg-slate-900 p-1 text-center">
+                                        <AlertCircle className="h-3.5 w-3.5 text-amber-400" />
+                                        <span className="mt-0.5 text-[9px] font-semibold leading-tight text-amber-200">
+                                          Re-upload needed
+                                        </span>
+                                      </div>
+                                    }
                                   />
                                 </button>
                                 <div className="min-w-0 flex-1">
@@ -2236,7 +2273,9 @@ export function DashboardClient() {
             <div className="mt-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 text-[0.72rem] sm:text-xs text-slate-300 leading-relaxed flex items-start gap-2.5">
               <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
               <p>
-                Your activity screenshot is securely saved and verified in our database. Finisher medals are being prepared for doorstep courier dispatch!
+                {proofSuccessModal.eventTitle.toLowerCase().includes("kinetic")
+                  ? "Your activity screenshot is securely saved in our database. Last proof submission window is 21 Dec at 11:59 AM IST, and the official leaderboard goes live on 21 Dec at 6:00 PM IST!"
+                  : "Your activity screenshot is securely saved and verified in our database. Finisher medals are being prepared for doorstep courier dispatch!"}
               </p>
             </div>
 

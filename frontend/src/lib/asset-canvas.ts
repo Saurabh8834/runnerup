@@ -445,7 +445,7 @@ export async function renderCertCanvas(data: CertRenderData): Promise<HTMLCanvas
     const badges = [
       { label: "CHALLENGE CATEGORY", val: data.category || "Running" },
       { label: "ACHIEVEMENT DISTANCE", val: distStr },
-      { label: "OFFICIAL EVENT DATE", val: data.dateStr || "15 Dec 2026" },
+      { label: "OFFICIAL EVENT DATE", val: data.dateStr || "20 Dec 2026" },
     ];
 
     badges.forEach((b, i) => {
@@ -848,7 +848,7 @@ export async function renderStoryCanvas(data: StoryRenderData): Promise<HTMLCanv
 
     ctx.font = `bold 16px "Arial", sans-serif`;
     ctx.fillStyle = "#94a3b8";
-    ctx.fillText("10–15 DECEMBER 2026 · ALL-INDIA GPS CHALLENGE", 540, 268);
+    ctx.fillText("10–20 DECEMBER 2026 · ALL-INDIA GPS CHALLENGE", 540, 268);
   }
   ctx.restore();
 
@@ -1014,7 +1014,7 @@ export async function renderStoryCanvas(data: StoryRenderData): Promise<HTMLCanv
     ctx.fillText("✈️ TOUCH THE SKY WITH GLORY · PROUD INDIAN", 540, cardY + 50);
   } else if (isPledgeMode) {
     ctx.fillText(
-      !isPaid ? "🎯 OFFICIAL RACE PLEDGE · 10–15 DEC" : "🏁 CONFIRMED RACER · FINISHER KIT RESERVED",
+      !isPaid ? "🎯 OFFICIAL RACE PLEDGE · 10–20 DEC" : "🏁 CONFIRMED RACER · FINISHER KIT RESERVED",
       540,
       cardY + 50
     );
@@ -1048,7 +1048,7 @@ export async function renderStoryCanvas(data: StoryRenderData): Promise<HTMLCanv
   const stats = isPledgeMode
     ? [
         { label: "GOAL DISTANCE", val: distClean, sub: "Challenge Target" },
-        { label: "CHALLENGE DATES", val: isCancer ? "7–15 NOV" : isIaf ? "8 OCT" : "10–15 DEC", sub: "All-India Virtual" },
+        { label: "CHALLENGE DATES", val: isCancer ? "7–15 NOV" : isIaf ? "8 OCT" : "10–20 DEC", sub: "All-India Virtual" },
         { label: "RACE BIB", val: bibStr, sub: isPaid ? "Confirmed Kit" : "Registered" },
       ]
     : [

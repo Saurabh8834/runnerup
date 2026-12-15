@@ -6,6 +6,9 @@ export function EventHow({ event }: { event: PublicEvent }) {
   const isFarmersDay =
     event.slug.includes("farmer") ||
     event.name.toLowerCase().includes("farmer");
+  const isKineticRun =
+    event.slug.includes("kinetic") ||
+    event.name.toLowerCase().includes("kinetic");
 
   const steps = [
     {
@@ -25,7 +28,9 @@ export function EventHow({ event }: { event: PublicEvent }) {
     {
       icon: FileBadge,
       title: "Submit proof",
-      desc: "Upload your GPS activity from your dashboard. A real team verifies it.",
+      desc: isKineticRun
+        ? "Upload your GPS activity from your dashboard before 21 Dec, 11:59 AM IST. Leaderboard goes live 21 Dec at 6:00 PM IST."
+        : "Upload your GPS activity from your dashboard. A real team verifies it.",
     },
     {
       icon: Truck,
@@ -37,7 +42,7 @@ export function EventHow({ event }: { event: PublicEvent }) {
   ];
 
   return (
-    <section className="border-b border-white/10 py-8 sm:py-12">
+    <section id="how-it-works" className="scroll-mt-24 border-b border-white/10 py-8 sm:py-12">
       <div className="container-page">
         <SectionHeader
           eyebrow="How it works"

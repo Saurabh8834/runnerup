@@ -115,7 +115,7 @@ export function EventHero({ event, isPast }: { event: PublicEvent; isPast: boole
   const eyebrowDate = isFarmersDay
     ? (event.date ? event.date.toUpperCase() : "23–30 DECEMBER 2026")
     : isKineticRun
-    ? (event.date ? event.date.toUpperCase() : "10–15 DECEMBER 2026")
+    ? (event.date ? event.date.toUpperCase() : "10–20 DECEMBER 2026")
     : isAirForce
       ? "25-30 OCTOBER 2026"
       : isCancerAwareness

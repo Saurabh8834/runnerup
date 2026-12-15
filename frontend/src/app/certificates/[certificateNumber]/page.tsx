@@ -186,7 +186,7 @@ export default function CertificateVerifyPage() {
           (data?.runnerName || "").toUpperCase().includes("SAURABH");
 
         const dateDisplay = isKinetic
-          ? "15 Dec 2026"
+          ? "20 Dec 2026"
           : isCancer
             ? "17 Nov 2026"
             : "31  /  10  /  2026";
@@ -242,7 +242,7 @@ export default function CertificateVerifyPage() {
         (data?.runnerName || "").toUpperCase().includes("SAURABH");
 
       const dateStr = isKinetic
-        ? "15 Dec 2026"
+        ? "20 Dec 2026"
         : isCancer
           ? "17 Nov 2026"
           : "31  /  10  /  2026";
@@ -459,9 +459,9 @@ export default function CertificateVerifyPage() {
 
   // IAF: Concluded (31 Oct 2026) -> Unlocked
   // Cancer: Unlocked & Released
-  // Kinetic: Upcoming (10-15 Dec 2026) -> Locked unless admin preview
+  // Kinetic: Upcoming (10-20 Dec 2026) -> Locked unless admin preview
   const isLocked = isKinetic;
-  const unlockDateStr = isKinetic ? "15 December 2026" : "Unlocking Soon";
+  const unlockDateStr = isKinetic ? "20 December 2026" : "Unlocking Soon";
 
   return (
     <PageShell>

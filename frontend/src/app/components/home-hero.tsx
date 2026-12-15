@@ -28,7 +28,7 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
   const [kineticMedalSide, setKineticMedalSide] = useState<"front" | "back">("front");
   const [iafMedalSide, setIafMedalSide] = useState<"front" | "back">("front");
 
-  // Tab 1: Next Active Live Challenge (Kinetic Run, 10–15 Dec)
+  // Tab 1: Next Active Live Challenge (Kinetic Run, 10–20 Dec)
   const kineticTitle = "Kinetic Run Virtual Challenge 2026";
   const kineticSlug = "kinetic-run-virtual-challenge-2026";
   const kineticDistances = "1.5K • 3K • 5K • 10K • 21K Half Marathon";
@@ -356,12 +356,12 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                   </div>
                 </>
               ) : vaultTab === "kinetic" ? (
-                /* TAB: ACTIVE LIVE CHALLENGE (KINETIC RUN 2026 - 10-15 DEC) */
+                /* TAB: ACTIVE LIVE CHALLENGE (KINETIC RUN 2026 - 10-20 DEC) */
                 <>
                   <div className="flex items-center justify-between text-xs font-bold text-slate-400 mb-2.5 h-6">
                     <span className="flex items-center gap-1.5 text-emerald-400">
                       <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                      <span>Open for Registration · 10–15 Dec</span>
+                      <span>Open for Registration · 10–20 Dec</span>
                     </span>
                     <span className="text-orange-400 font-mono text-[11px] bg-orange-500/10 border border-orange-500/20 px-2.5 py-0.5 rounded-full">
                       3D Sculpted Wings

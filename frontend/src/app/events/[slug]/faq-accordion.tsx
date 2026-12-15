@@ -42,6 +42,9 @@ export function EventFaq({ event }: { event?: PublicEvent }) {
   const isFarmersDay = Boolean(
     event?.slug?.includes("farmer") || event?.name?.toLowerCase().includes("farmer"),
   );
+  const isKineticRun = Boolean(
+    event?.slug?.includes("kinetic") || event?.name?.toLowerCase().includes("kinetic"),
+  );
 
   const faqs = isFarmersDay
     ? [
@@ -58,6 +61,14 @@ export function EventFaq({ event }: { event?: PublicEvent }) {
           a: "Every finisher receives the dual-sided 3D Solid Metal Farmers Day Medal ('Respect the Hands That Feed Us' on front, 'We Run Today For A Better Tomorrow · Live Long Farmers' on back) with the green RunnerUp™ ribbon, Custom Keychain, Collectible Fridge Magnet, personalized Digital Bib, and QR-verified E-Certificate — delivered free across India. Top 3 podium finishers also win an exclusive Premium Hoodie!",
         },
         ...defaultFaqs.slice(2),
+      ]
+    : isKineticRun
+    ? [
+        {
+          q: "When is the Kinetic Run Virtual Challenge 2026 & what is the proof deadline?",
+          a: "The Kinetic Run Virtual Challenge runs from 10–20 December 2026. The last window to submit your GPS activity proof is 21 December 2026 at 11:59 AM IST, and the official verified leaderboard goes live on 21 December 2026 at 6:00 PM IST.",
+        },
+        ...defaultFaqs.slice(1),
       ]
     : defaultFaqs;
 

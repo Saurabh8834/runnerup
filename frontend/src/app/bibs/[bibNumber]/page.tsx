@@ -74,7 +74,7 @@ export default function DigitalBibPage() {
   const unlockDateStr = isFarmersDay
     ? "30 December 2026"
     : isKinetic
-      ? "15 December 2026"
+      ? "20 December 2026"
       : "Official Release Announcement";
 
   useEffect(() => {

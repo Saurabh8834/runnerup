@@ -457,7 +457,7 @@ export default function AdminOverviewPage() {
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-500/20 text-amber-400 border border-amber-500/30 whitespace-nowrap">
                     ⚡ Live &amp; Open
                   </span>
-                  <span className="text-xs font-mono text-(--muted) whitespace-nowrap">10–15 Dec 2026</span>
+                  <span className="text-xs font-mono text-(--muted) whitespace-nowrap">10–20 Dec 2026</span>
                 </div>
 
                 <h3 className="text-base font-black text-(--foreground) mt-3 flex items-start gap-2 leading-snug">
@@ -900,7 +900,7 @@ export default function AdminOverviewPage() {
                       <span className="text-base shrink-0">⚡</span>
                       <div className="min-w-0">
                         <h3 className="font-bold text-sm text-(--foreground) leading-tight truncate">Kinetic Run 2026</h3>
-                        <p className="text-[0.65rem] text-amber-400 font-mono">10–15 Dec · Active Challenge</p>
+                        <p className="text-[0.65rem] text-amber-400 font-mono">10–20 Dec · Active Challenge</p>
                       </div>
                     </div>
                     <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-500/20 text-amber-400 border border-amber-500/30 whitespace-nowrap shrink-0">

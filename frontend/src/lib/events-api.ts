@@ -233,7 +233,7 @@ export function mapApiEventToPublic(
 export const fetchEventBySlug = cache(async function fetchEventBySlug(slug: string): Promise<PublicEvent | null> {
   const json = await fetchBackendJsonWithFallback<{ data?: ApiEvent }>(
     `/api/events/${encodeURIComponent(slug)}`,
-    3600,
+    60,
   );
   if (json?.data) {
     return mapApiEventToPublic(json.data);
@@ -282,7 +282,7 @@ export const fetchOpenEvents = cache(async function fetchOpenEvents(options?: {
               "Turn your energy into unstoppable momentum. Challenge your limits across India, conquer your distance, and claim your exclusive 3D sculpted Kinetic Finisher Medal.",
             status: "OPEN",
             startsAt: "2026-12-10T00:00:00.000Z",
-            endsAt: "2026-12-15T23:59:59.000Z",
+            endsAt: "2026-12-20T23:59:59.000Z",
             distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
             priceInPaise: 49900,
             paymentRequired: true,
