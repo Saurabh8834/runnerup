@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { PublicEvent } from "../../data/events";
+import { appendAffiliateRef, useAffiliateCode } from "../../../lib/affiliate";
 import { Reveal, SectionHeader } from "./reveal";
 import { RealisticRewardIcon, type RewardIconKey } from "./realistic-reward-icons";
 
@@ -109,6 +110,7 @@ const defaultItems: RewardItem[] = [
 
 export function EventRewards({ event }: { event?: PublicEvent }) {
   const pathname = usePathname();
+  const affRef = useAffiliateCode();
   const isFarmersDay =
     Boolean(event?.slug?.toLowerCase().includes("farmer")) ||
     Boolean(event?.name?.toLowerCase().includes("farmer")) ||
@@ -263,7 +265,10 @@ export function EventRewards({ event }: { event?: PublicEvent }) {
               </div>
             </div>
             <Link
-              href={event?.slug ? `/register?event=${encodeURIComponent(event.slug)}` : "/register"}
+              href={appendAffiliateRef(
+                event?.slug ? `/register?event=${encodeURIComponent(event.slug)}` : "/register",
+                affRef,
+              )}
               className="w-full sm:w-auto px-6 py-2.5 rounded-full bg-gradient-to-r from-[#e64833] via-[#ff5e3a] to-[#d63b25] text-white text-xs font-black uppercase tracking-wider hover:scale-105 active:scale-95 transition-all shadow-md shrink-0 inline-flex items-center justify-center gap-1.5"
             >
               <span>Claim Your Kit</span>

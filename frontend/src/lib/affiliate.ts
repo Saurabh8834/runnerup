@@ -213,14 +213,26 @@ export function captureAffiliateFromUrl(): StoredAffiliate | null {
   const sourceLabel = [utmSource, utmMedium].filter(Boolean).join(" / ");
   const entry: StoredAffiliate = {
     code,
-    attributionSource: sourceLabel ? `${sourceLabel} (?ref=${code})` : `Promo Link (?ref=${code})`,
-    sourceUrl: window.location.href.slice(0, 300),
-    capturedAt: new Date().toISOString(),
+    attributionSource:
+      previousStored?.code === code && previousStored.attributionSource
+        ? previousStored.attributionSource
+        : sourceLabel
+          ? `${sourceLabel} (?ref=${code})`
+          : `Promo Link (?ref=${code})`,
+    sourceUrl:
+      previousStored?.code === code && previousStored.sourceUrl
+        ? previousStored.sourceUrl
+        : window.location.href.slice(0, 300),
+    capturedAt:
+      previousStored?.code === code && previousStored.capturedAt
+        ? previousStored.capturedAt
+        : new Date().toISOString(),
   };
 
   persistAffiliate(entry);
 
-  const sessionKey = `ru_ref_clicked_${code}_${window.location.pathname}`;
+  // Deduplicate once per session per partner code (do not double-count /events -> /register navigation)
+  const sessionKey = `ru_ref_clicked_${code}`;
   let alreadyTracked = trackedClicksInMemory.has(sessionKey);
   if (!alreadyTracked) {
     try {

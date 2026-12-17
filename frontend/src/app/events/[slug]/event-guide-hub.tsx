@@ -17,6 +17,7 @@ import {
   Truck,
 } from "lucide-react";
 import type { PublicEvent } from "../../data/events";
+import { appendAffiliateRef, useAffiliateCode } from "../../../lib/affiliate";
 import { Reveal, SectionHeader } from "./reveal";
 
 type TabKey = "proof" | "rules" | "delivery";
@@ -34,6 +35,7 @@ const ACCEPTED_APPS = [
 
 export function EventGuideHub({ event }: { event: PublicEvent }) {
   const [activeTab, setActiveTab] = useState<TabKey>("proof");
+  const affRef = useAffiliateCode();
 
   const isFarmersDay =
     event.slug.includes("farmer") ||
@@ -329,7 +331,7 @@ export function EventGuideHub({ event }: { event: PublicEvent }) {
                     Have a custom address question or bulk/club entry? Reach us directly or register in under 2 minutes.
                   </span>
                   <Link
-                    href={`/register?event=${encodeURIComponent(event.slug)}`}
+                    href={appendAffiliateRef(`/register?event=${encodeURIComponent(event.slug)}`, affRef)}
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#e64833] to-[#ff5e3a] px-4 py-2 text-xs font-black text-white shadow-md hover:brightness-110 transition"
                   >
                     <span>Register Now</span>
