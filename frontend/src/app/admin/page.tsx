@@ -118,8 +118,11 @@ type Overview = {
 type CollaboratorRow = {
   id: string;
   bibNumber: string;
-  runnerName: string;
-  runnerEmail: string;
+  fullName?: string;
+  email?: string;
+  participantLabel?: string;
+  runnerName?: string;
+  runnerEmail?: string;
   eventTitle: string;
   eventSlug: string;
   distance: string;
@@ -1333,7 +1336,7 @@ export default function AdminOverviewPage() {
                   {collaborators.map((partner) => {
                     const portalPath = `/partner/${partner.portalToken}`;
                     const fullPortalUrl =
-                      typeof window !== "undefined" ? `${window.location.origin}${portalPath}` : `https://runnerup.in${portalPath}`;
+                      typeof window !== "undefined" ? `${window.location.origin}${portalPath}` : `https://www.runnerup.in${portalPath}`;
                     return (
                       <tr key={partner.id} className="border-b border-(--line) last:border-b-0 hover:bg-(--panel-soft)/50 transition-colors">
                         <td className="px-4 py-3.5">
@@ -1453,11 +1456,11 @@ export default function AdminOverviewPage() {
                       >
                         <div className="min-w-0">
                           <div className="font-bold text-(--foreground) truncate">
-                            #{row.bibNumber} · {row.runnerName}{" "}
+                            #{row.bibNumber} · {row.fullName || row.runnerName || row.participantLabel || "Runner"}{" "}
                             <span className="font-normal text-orange-500">via {row.partnerHandle}</span>
                           </div>
                           <div className="text-[11px] text-(--muted) truncate">
-                            {row.eventTitle} · {row.distance} · {row.runnerEmail}
+                            {row.eventTitle} · {row.distance} · {row.email || row.runnerEmail || "—"}
                           </div>
                         </div>
                         <div className="text-right shrink-0">

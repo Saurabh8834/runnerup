@@ -3,6 +3,7 @@
 import { useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { appendAffiliateRef, useAffiliateCode } from "../../lib/affiliate";
 
 export function RegisterCta({
   slug,
@@ -20,10 +21,11 @@ export function RegisterCta({
   signedOutLabel: string;
 }) {
   const { isSignedIn } = useUser();
+  const affRef = useAffiliateCode();
   const query = new URLSearchParams({ event: slug });
   if (distance) query.set("distance", distance);
   if (activity) query.set("activity", activity);
-  const href = `/register?${query.toString()}`;
+  const href = appendAffiliateRef(`/register?${query.toString()}`, affRef);
 
   return (
     <Link className={`btn btn-gold gap-2 text-sm group ${className ?? ""}`} href={href}>

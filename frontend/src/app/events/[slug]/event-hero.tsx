@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { getEventMedalImage, type PublicEvent } from "../../data/events";
 import { Medal3DViewer } from "./medal";
 import { trackFbEvent } from "../../../lib/meta-pixel";
+import { appendAffiliateRef, useAffiliateCode } from "../../../lib/affiliate";
 
 export function EventHero({ event, isPast }: { event: PublicEvent; isPast: boolean }) {
   // Extract available distances
@@ -107,9 +108,14 @@ export function EventHero({ event, isPast }: { event: PublicEvent; isPast: boole
     event.slug === "indian-air-force-day-2026" ||
     event.slug === "indian-air-force-day-virtual-challenge";
 
-  const registerHref = `/register?event=${encodeURIComponent(
-    event.slug
-  )}&distance=${encodeURIComponent(selectedDistance)}&activity=${encodeURIComponent(selectedActivity)}`;
+  const affRef = useAffiliateCode();
+
+  const registerHref = appendAffiliateRef(
+    `/register?event=${encodeURIComponent(
+      event.slug
+    )}&distance=${encodeURIComponent(selectedDistance)}&activity=${encodeURIComponent(selectedActivity)}`,
+    affRef,
+  );
 
   // Date eyebrow text
   const eyebrowDate = isFarmersDay

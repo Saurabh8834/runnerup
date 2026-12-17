@@ -261,6 +261,11 @@ export async function createPaymentOrder(request: Request, response: Response) {
               .catch(() => null);
           }
 
+          void confirmAffiliateAttributionForRegistration(
+            registration.id,
+            registration.payment?.amountInPaise ?? registration.event.priceInPaise,
+          );
+
           const { eventDates, eventUrl } = resolveEventMeta(registration.event);
 
           await sendRegistrationConfirmationEmail({

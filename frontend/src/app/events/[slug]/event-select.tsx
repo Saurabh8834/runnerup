@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bike, FileBadge, Footprints, IndianRupee, Medal, Route, Shirt, Sparkles, Ticket, Timer, Trophy, Truck } from "lucide-react";
 import type { PublicEvent } from "../../data/events";
+import { appendAffiliateRef, useAffiliateCode } from "../../../lib/affiliate";
 import { RegisterCta } from "../../components/register-cta";
 import { EventCountdown } from "./countdown";
 import { SectionHeader } from "./reveal";
@@ -46,6 +47,7 @@ const activityKeyMap: Record<string, string> = {
 
 export function EventSelect({ event }: { event: PublicEvent }) {
   const pathname = usePathname();
+  const affRef = useAffiliateCode();
   const isKinetic =
     Boolean(event.slug?.toLowerCase().includes("kinetic")) ||
     Boolean(event.name?.toLowerCase().includes("kinetic")) ||
@@ -261,7 +263,10 @@ export function EventSelect({ event }: { event: PublicEvent }) {
                   return (
                     <Link
                       key={distance}
-                      href={`/register?event=${encodeURIComponent(event.slug)}&distance=${encodeURIComponent(distance)}&activity=${encodeURIComponent(activityKeyMap[activity] || "running")}`}
+                      href={appendAffiliateRef(
+                        `/register?event=${encodeURIComponent(event.slug)}&distance=${encodeURIComponent(distance)}&activity=${encodeURIComponent(activityKeyMap[activity] || "running")}`,
+                        affRef,
+                      )}
                       className={`group relative flex flex-col justify-between rounded-2xl border bg-(--panel) p-3.5 sm:p-4 transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/50 hover:shadow-lg active:scale-95 ${t.chip}`}
                     >
                       {isPopular && (

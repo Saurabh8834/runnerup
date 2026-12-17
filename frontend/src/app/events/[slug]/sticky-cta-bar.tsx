@@ -6,6 +6,7 @@ import { getEventMedalImage } from "../../data/events";
 import { useAuth } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
 import { authHeaders, getApiUrl } from "../../../lib/api";
+import { appendAffiliateRef, useAffiliateCode } from "../../../lib/affiliate";
 
 function formatPrice(price: string) {
   return price.replace(/^Rs\.\s*/, "₹");
@@ -22,20 +23,12 @@ export function EventStickyCta({
   slug: string;
   eventName?: string;
 }) {
-  if (slug.includes("air-force") || slug.includes("airforce") || slug.includes("cancer")) {
-    return null;
-  }
-
-  const amount = price.toLowerCase().includes("free") ? "Free" : formatPrice(price);
-  const isCancer = slug.includes("cancer");
-  const registerHref = `/register?event=${encodeURIComponent(slug)}`;
-  const medalImg = getEventMedalImage(slug);
+  const affRef = useAffiliateCode();
   const { isSignedIn, getToken } = useAuth();
   const [isRegistered, setIsRegistered] = useState(false);
 
   useEffect(() => {
-    if (!isSignedIn) {
-      setIsRegistered(false);
+    if (!isSignedIn || slug.includes("air-force") || slug.includes("airforce") || slug.includes("cancer")) {
       return;
     }
 
@@ -87,6 +80,14 @@ export function EventStickyCta({
     };
   }, [isSignedIn, getToken, slug]);
 
+  if (slug.includes("air-force") || slug.includes("airforce") || slug.includes("cancer")) {
+    return null;
+  }
+
+  const amount = price.toLowerCase().includes("free") ? "Free" : formatPrice(price);
+  const registerHref = appendAffiliateRef(`/register?event=${encodeURIComponent(slug)}`, affRef);
+  const medalImg = getEventMedalImage(slug);
+
   return (
     <>
       {/* Spacer so page content isn't obscured by fixed mobile bar */}
@@ -136,7 +137,7 @@ export function EventStickyCta({
 
           {/* Right: Actions */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {isRegistered ? (
+            {isSignedIn && isRegistered ? (
               <>
                 <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-2.5 py-1">
                   ✓ Confirmed Entry

@@ -4,7 +4,8 @@ import { logger } from "../utils/logger.js";
 
 export function normalizeAffiliateCode(raw?: string | null): string {
   if (!raw) return "";
-  return raw
+  const cleaned = raw.trim().split(/[?&#/]/)[0] ?? "";
+  return cleaned
     .trim()
     .toUpperCase()
     .replace(/^@/, "")

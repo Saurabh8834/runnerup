@@ -221,29 +221,38 @@ export async function trackPartnerClick(request: Request, response: Response) {
 }
 
 export async function getPartnerPortalByToken(request: Request, response: Response) {
-  const token = routeParam(request, "token").trim();
-  const partner = await prisma.affiliatePartner.findUnique({
-    where: { portalToken: token },
-    include: {
-      attributions: {
-        orderBy: { createdAt: "desc" },
-        include: {
-          event: { select: { id: true, title: true, slug: true, endsAt: true, status: true, priceInPaise: true } },
-          registration: {
-            select: {
-              bibNumber: true,
-              distance: true,
-              activityType: true,
-              status: true,
-              shippingName: true,
-              user: { select: { name: true } },
-              payment: { select: { status: true, amountInPaise: true } },
-            },
+  const token = routeParam(request, "token").trim().replace(/\/+$/, "");
+  const portalInclude = {
+    attributions: {
+      orderBy: { createdAt: "desc" as const },
+      include: {
+        event: { select: { id: true, title: true, slug: true, endsAt: true, status: true, priceInPaise: true } },
+        registration: {
+          select: {
+            bibNumber: true,
+            distance: true,
+            activityType: true,
+            status: true,
+            shippingName: true,
+            user: { select: { name: true } },
+            payment: { select: { status: true, amountInPaise: true } },
           },
         },
       },
     },
+  };
+
+  let partner = await prisma.affiliatePartner.findUnique({
+    where: { portalToken: token },
+    include: portalInclude,
   });
+
+  if (!partner && token) {
+    partner = await prisma.affiliatePartner.findFirst({
+      where: { portalToken: { equals: token, mode: "insensitive" } },
+      include: portalInclude,
+    });
+  }
 
   if (!partner) {
     throw new ApiError(404, "Partner tracking portal not found");

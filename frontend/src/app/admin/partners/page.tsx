@@ -359,7 +359,7 @@ export default function AdminPartnersPage() {
                     <div className="text-lg font-bold">{formatInr(p.metrics.grossPaidPaise)}</div>
                   </div>
                   <div className="rounded-xl bg-orange-500/10 border border-orange-500/30 p-3">
-                    <div className="text-[11px] text-orange-300">Payable (10%)</div>
+                    <div className="text-[11px] text-orange-300">Payable ({p.commissionRatePct}%)</div>
                     <div className="text-lg font-bold text-orange-400">{formatInr(p.metrics.payableCommissionPaise)}</div>
                   </div>
                   <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3">

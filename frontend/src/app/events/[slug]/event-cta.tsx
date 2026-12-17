@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { ShieldCheck, Sparkles, ArrowRight, MessageCircle } from "lucide-react";
 import type { PublicEvent } from "../../data/events";
+import { appendAffiliateRef, useAffiliateCode } from "../../../lib/affiliate";
 import { EventCountdown } from "./countdown";
 import { Reveal } from "./reveal";
 
 const WHATSAPP_URL = "https://wa.me/918287831071";
 
 export function EventCta({ event }: { event: PublicEvent }) {
+  const affRef = useAffiliateCode();
   if (
     event.status === "closed" ||
     event.status === "past" ||
@@ -26,6 +28,8 @@ export function EventCta({ event }: { event: PublicEvent }) {
   const isFarmersDay =
     event.slug.includes("farmer") ||
     event.name.toLowerCase().includes("farmer");
+
+  const registerHref = appendAffiliateRef(`/register?event=${encodeURIComponent(event.slug)}`, affRef);
 
   return (
     <section className="relative overflow-hidden pt-8 pb-2 sm:pt-12 sm:pb-4 border-t border-white/10 bg-gradient-to-b from-[#0a0f14] via-[#0d141d] to-[#080c10]">
@@ -77,7 +81,7 @@ export function EventCta({ event }: { event: PublicEvent }) {
               {/* Action Buttons */}
               <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-md">
                 <Link
-                  href={`/register?event=${encodeURIComponent(event.slug)}`}
+                  href={registerHref}
                   className="w-full sm:w-auto flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#e64833] via-[#ff5e3a] to-[#d63b25] text-white font-black text-sm px-7 py-3.5 shadow-lg shadow-[#e64833]/40 hover:scale-105 active:scale-95 transition-all duration-200"
                 >
                   <span>CLAIM MEDAL · ₹{cleanPrice}</span>
