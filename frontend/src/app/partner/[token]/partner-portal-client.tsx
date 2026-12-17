@@ -60,8 +60,10 @@ export type PartnerPortalData = {
   promoLink?: string;
   active: boolean;
   clickCount: number;
+  checkoutOpenCount?: number;
   metrics: {
     totalStarted: number;
+    checkoutOpenCount?: number;
     paidCount: number;
     unpaidCount: number;
     grossPaidPaise: number;
@@ -377,7 +379,9 @@ export function PartnerPortalClient({
           <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
             <div className="text-[11px] font-semibold text-slate-400">Link Clicks</div>
             <div className="mt-1 text-2xl font-black text-white">{data.clickCount}</div>
-            <div className="mt-1 text-[11px] text-sky-400">Unique sessions</div>
+            <div className="mt-1 text-[11px] text-sky-400">
+              Checkout opened: {data.metrics.checkoutOpenCount ?? data.checkoutOpenCount ?? 0}
+            </div>
           </div>
           <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
             <div className="text-[11px] font-semibold text-slate-400">Paid Registrations</div>
@@ -385,9 +389,9 @@ export function PartnerPortalClient({
             <div className="mt-1 text-[11px] text-slate-400">{data.metrics.conversionRatePct}% conversion</div>
           </div>
           <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
-            <div className="text-[11px] font-semibold text-slate-400">Unpaid / Pending</div>
-            <div className="mt-1 text-2xl font-black text-amber-400">{data.metrics.unpaidCount}</div>
-            <div className="mt-1 text-[11px] text-slate-400">₹0 until paid</div>
+            <div className="text-[11px] font-semibold text-slate-400">Checkouts Started</div>
+            <div className="mt-1 text-2xl font-black text-amber-400">{data.metrics.totalStarted}</div>
+            <div className="mt-1 text-[11px] text-slate-400">{data.metrics.unpaidCount} unpaid pending</div>
           </div>
           <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
             <div className="text-[11px] font-semibold text-slate-400">Gross Paid Sales</div>

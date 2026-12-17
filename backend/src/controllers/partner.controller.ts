@@ -18,6 +18,7 @@ const trackClickSchema = z.object({
   code: z.string().trim().min(2).max(60),
   eventSlug: z.string().trim().max(120).optional(),
   pathname: z.string().trim().max(300).optional(),
+  stage: z.enum(["landing", "checkout"]).optional(),
 });
 
 const createPartnerSchema = z.object({
@@ -175,9 +176,11 @@ function buildPartnerSummary(partner: any, includePii: boolean) {
     promoLink: `https://www.runnerup.in/events/${defaultEventSlug}?ref=${partner.code}`,
     active: partner.active,
     clickCount: partner.clickCount,
+    checkoutOpenCount: partner.checkoutOpenCount ?? 0,
     createdAt: partner.createdAt,
     metrics: {
       totalStarted: formattedRows.length,
+      checkoutOpenCount: partner.checkoutOpenCount ?? 0,
       paidCount,
       unpaidCount,
       grossPaidPaise,
@@ -211,9 +214,12 @@ export async function trackPartnerClick(request: Request, response: Response) {
     });
   }
 
+  const isCheckoutStage = payload.stage === "checkout";
   await prisma.affiliatePartner.update({
     where: { id: partner.id },
-    data: { clickCount: { increment: 1 } },
+    data: isCheckoutStage
+      ? { checkoutOpenCount: { increment: 1 } }
+      : { clickCount: { increment: 1 } },
   });
 
   response.json({

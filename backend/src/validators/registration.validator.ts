@@ -63,6 +63,14 @@ export const createRegistrationSchema = z
     affiliateCode: z.string().trim().max(60).optional(),
     affiliateSource: z.string().trim().max(120).optional(),
     sourceUrl: z.string().trim().max(300).optional(),
+    utmSource: z.string().trim().max(120).optional(),
+    utmMedium: z.string().trim().max(120).optional(),
+    utmCampaign: z.string().trim().max(160).optional(),
+    trafficChannel: z.string().trim().max(40).optional(),
+    fbclid: z.string().trim().max(200).optional(),
+    gclid: z.string().trim().max(200).optional(),
+    landingUrl: z.string().trim().max(500).optional(),
+    referrerUrl: z.string().trim().max(500).optional(),
   })
   .transform((data) => {
     const shippingName = data.shippingName ?? data.name ?? "";

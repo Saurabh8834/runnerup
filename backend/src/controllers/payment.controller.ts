@@ -4,7 +4,11 @@ import { prisma } from "../lib/prisma.js";
 import { syncUserAndPaymentData } from "../services/data-sync.service.js";
 import { sendRegistrationConfirmationEmail, resolveEventMeta } from "../services/email.service.js";
 import { ensureClerkAccountForDbUser } from "../services/user.service.js";
-import { confirmAffiliateAttributionForRegistration } from "../services/partner.service.js";
+import {
+  confirmAffiliateAttributionForRegistration,
+  isEventEligibleForPartner,
+  resolveActivePartnerByCode,
+} from "../services/partner.service.js";
 import { invalidateAdminOverviewCache } from "./admin.controller.js";
 import {
   createRazorpayOrder,
@@ -174,16 +178,56 @@ export async function validateCoupon(request: Request, response: Response) {
   };
 
   const result = await resolveCouponDiscount(code, activeEvent);
+  const originalAmountInPaise = activeEvent.priceInPaise;
+
   if (!result.valid) {
+    // Allow collaborators' codes (e.g. BHAIRVEE / UNIFORMCULT) in the promo code box
+    const partner = await resolveActivePartnerByCode(code);
+    if (partner) {
+      if (!isEventEligibleForPartner(partner, activeEvent.slug)) {
+        throw new ApiError(
+          400,
+          `Collaborator code ${partner.code} is not valid for ${activeEvent.title}.`,
+        );
+      }
+      return response.json({
+        data: {
+          valid: true,
+          isPartnerCode: true,
+          partnerCode: partner.code,
+          partnerHandle: partner.instagramHandle,
+          code: partner.code,
+          discountInPaise: 0,
+          discountInRupees: 0,
+          originalAmountInPaise,
+          originalAmountInRupees: Math.round(originalAmountInPaise / 100),
+          finalAmountInPaise: originalAmountInPaise,
+          finalAmountInRupees: Math.round(originalAmountInPaise / 100),
+          message: `Collaborator code ${partner.code} (${partner.instagramHandle}) applied!`,
+        },
+      });
+    }
     throw new ApiError(400, result.message || "Invalid coupon code");
   }
 
-  const originalAmountInPaise = activeEvent.priceInPaise;
+  // If a real discount coupon was created for a partner (e.g. BHAIRVEE50), also attach partner attribution
+  const couponBasePartner =
+    (await resolveActivePartnerByCode(code)) ||
+    (await resolveActivePartnerByCode(code.replace(/\d+$/, "")));
+  const linkedPartner =
+    couponBasePartner && isEventEligibleForPartner(couponBasePartner, activeEvent.slug)
+      ? couponBasePartner
+      : null;
+
   const finalAmountInPaise = Math.max(100, originalAmountInPaise - result.discountPaise);
 
   response.json({
     data: {
       valid: true,
+      isPartnerCode: Boolean(linkedPartner),
+      ...(linkedPartner
+        ? { partnerCode: linkedPartner.code, partnerHandle: linkedPartner.instagramHandle }
+        : {}),
       code,
       discountInPaise: result.discountPaise,
       discountInRupees: Math.round(result.discountPaise / 100),

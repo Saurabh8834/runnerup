@@ -82,6 +82,14 @@ model Registration {
   shippingState     String
   shippingPincode   String
   adminNote         String?
+  utmSource         String?
+  utmMedium         String?
+  utmCampaign       String?
+  trafficChannel    String?
+  fbclid            String?
+  gclid             String?
+  landingUrl        String?
+  referrerUrl       String?
   certificate       Certificate?
   medalDelivery     MedalDelivery?
   payment           Payment?
@@ -98,6 +106,7 @@ model Registration {
   @@index([status])
   @@index([registeredAt])
   @@index([shippingPhone])
+  @@index([trafficChannel])
 }
 
 model Payment {
@@ -264,8 +273,9 @@ model AffiliatePartner {
   settlementMode     String                 @default("POST_EVENT_ONE_TIME")
   excludedEventSlugs String[]               @default(["kinetic-run-virtual-challenge-2026"])
   active             Boolean                @default(true)
-  clickCount        Int                    @default(0)
-  createdAt         DateTime               @default(now())
+  clickCount         Int                    @default(0)
+  checkoutOpenCount  Int                    @default(0)
+  createdAt          DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
   attributions      AffiliateAttribution[]
 

@@ -62,8 +62,10 @@ type AdminPartner = {
   excludedEventSlugs?: string[];
   promoLink?: string;
   clickCount: number;
+  checkoutOpenCount?: number;
   metrics: {
     totalStarted: number;
+    checkoutOpenCount?: number;
     paidCount: number;
     unpaidCount: number;
     grossPaidPaise: number;
@@ -349,8 +351,13 @@ export default function AdminPartnersPage() {
                 {/* Metrics */}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
                   <div className="rounded-xl bg-[var(--panel-soft)] p-3">
-                    <div className="text-[11px] text-[var(--muted)]">Clicks</div>
-                    <div className="text-lg font-bold">{p.clickCount}</div>
+                    <div className="text-[11px] text-[var(--muted)]">Clicks / Opened</div>
+                    <div className="text-lg font-bold">
+                      {p.clickCount}{" "}
+                      <span className="text-xs font-semibold text-sky-400">
+                        / {p.metrics.checkoutOpenCount ?? p.checkoutOpenCount ?? 0} checkout
+                      </span>
+                    </div>
                   </div>
                   <div className="rounded-xl bg-[var(--panel-soft)] p-3">
                     <div className="text-[11px] text-[var(--muted)]">Paid</div>

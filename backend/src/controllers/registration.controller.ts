@@ -13,7 +13,7 @@ import { createRazorpayOrder } from "../services/razorpay.service.js";
 import { upsertUserFromClerk } from "../services/user.service.js";
 import { resolveCouponDiscount } from "./payment.controller.js";
 import { invalidateProofCountsCache, invalidateAdminOverviewCache } from "./admin.controller.js";
-import { attachAffiliateAttribution } from "../services/partner.service.js";
+import { attachAffiliateAttribution, isEventEligibleForPartner, resolveActivePartnerByCode } from "../services/partner.service.js";
 import { ApiError } from "../utils/api-error.js";
 import { memoryCache } from "../utils/cache.js";
 import { logger } from "../utils/logger.js";
@@ -193,6 +193,21 @@ export async function createRegistration(request: AuthenticatedRequest, response
 
   const freeEntry = !event.paymentRequired || event.priceInPaise <= 0;
 
+  const matchedPartner = payload.affiliateCode
+    ? await resolveActivePartnerByCode(payload.affiliateCode)
+    : null;
+  const partnerEligible = Boolean(matchedPartner && isEventEligibleForPartner(matchedPartner, event.slug));
+  const resolvedTrafficChannel = partnerEligible
+    ? "PARTNER"
+    : payload.trafficChannel ||
+      (payload.fbclid
+        ? "META_ADS"
+        : payload.gclid
+          ? "GOOGLE_ADS"
+          : payload.utmSource
+            ? "CAMPAIGN"
+            : "DIRECT");
+
   // Unique key is (userId + eventId + distance) — other events/distances are always allowed.
   const existingRegistration = await prisma.registration.findUnique({
     where: {
@@ -223,6 +238,16 @@ export async function createRegistration(request: AuthenticatedRequest, response
           shippingState: payload.shippingState,
           shippingPincode: payload.shippingPincode,
           activityType: selectedType,
+          ...(existingRegistration.trafficChannel ? {} : {
+            utmSource: payload.utmSource || null,
+            utmMedium: payload.utmMedium || null,
+            utmCampaign: payload.utmCampaign || null,
+            trafficChannel: resolvedTrafficChannel,
+            fbclid: payload.fbclid || null,
+            gclid: payload.gclid || null,
+            landingUrl: payload.landingUrl || null,
+            referrerUrl: payload.referrerUrl || null,
+          }),
         },
         include: { event: true, user: true, payment: true },
       });
@@ -290,6 +315,14 @@ export async function createRegistration(request: AuthenticatedRequest, response
         shippingState: payload.shippingState,
         shippingPincode: payload.shippingPincode,
         bibNumber: await createBibNumber(event.slug),
+        utmSource: payload.utmSource || null,
+        utmMedium: payload.utmMedium || null,
+        utmCampaign: payload.utmCampaign || null,
+        trafficChannel: resolvedTrafficChannel,
+        fbclid: payload.fbclid || null,
+        gclid: payload.gclid || null,
+        landingUrl: payload.landingUrl || null,
+        referrerUrl: payload.referrerUrl || null,
       },
       include: {
         event: true,

@@ -33,7 +33,8 @@ import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react
 import { SearchableSelect } from "../components/searchable-select";
 import { PremiumTrustedBrandsCard } from "./payment-badges";
 import { authHeaders, getApiUrl, readApiError, resilientFetch } from "../../lib/api";
-import { captureAffiliateFromUrl, getStoredAffiliate } from "../../lib/affiliate";
+import { captureAffiliateFromUrl, getStoredAffiliate, setManualAffiliate, useAffiliateCode } from "../../lib/affiliate";
+import { captureTrafficSourceFromUrl, getStoredTrafficSource } from "../../lib/traffic-source";
 import { cn } from "../../lib/cn";
 import { INDIAN_STATES, normalizeIndianState } from "../../lib/indian-states";
 import { ScratchRevealCard } from "../components/scratch-reveal-card";
@@ -335,6 +336,8 @@ function PaymentRegistrationFormInner() {
   } | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [appliedPartnerCode, setAppliedPartnerCode] = useState<{ code: string; handle?: string } | null>(null);
+  const activeAffCode = useAffiliateCode();
 
   // Active tracking refs for high-speed live payment polling
   const activeOrderIdRef = useRef<string | null>(null);
@@ -705,12 +708,24 @@ function PaymentRegistrationFormInner() {
         throw new Error(json?.data?.message || "Invalid or expired coupon code");
       }
 
-      setAppliedCoupon({
-        code: json.data.code,
-        discountInRupees: json.data.discountInRupees,
-        discountInPaise: json.data.discountInPaise,
-        finalAmountInRupees: json.data.finalAmountInRupees,
-      });
+      if (json.data.partnerCode) {
+        setManualAffiliate(json.data.partnerCode, `Checkout Code (${json.data.code})`);
+        setAppliedPartnerCode({
+          code: json.data.partnerCode,
+          handle: json.data.partnerHandle,
+        });
+      }
+
+      if (json.data.discountInRupees > 0) {
+        setAppliedCoupon({
+          code: json.data.code,
+          discountInRupees: json.data.discountInRupees,
+          discountInPaise: json.data.discountInPaise,
+          finalAmountInRupees: json.data.finalAmountInRupees,
+        });
+      } else {
+        setAppliedCoupon(null);
+      }
       setCouponInput(json.data.code);
       setCouponError(null);
     } catch (err) {
@@ -875,6 +890,7 @@ function PaymentRegistrationFormInner() {
     setPincode(pincodeVal);
 
     const storedAffiliate = getStoredAffiliate() || captureAffiliateFromUrl();
+    const traffic = getStoredTrafficSource() || captureTrafficSourceFromUrl(Boolean(storedAffiliate?.code));
     const payload: Record<string, unknown> = {
       name: fullName,
       phone: phoneVal,
@@ -899,6 +915,14 @@ function PaymentRegistrationFormInner() {
       affiliateCode: storedAffiliate?.code || undefined,
       affiliateSource: storedAffiliate?.attributionSource || undefined,
       sourceUrl: storedAffiliate?.sourceUrl || undefined,
+      utmSource: traffic?.utmSource || undefined,
+      utmMedium: traffic?.utmMedium || undefined,
+      utmCampaign: traffic?.utmCampaign || undefined,
+      trafficChannel: storedAffiliate?.code ? "PARTNER" : traffic?.trafficChannel || undefined,
+      fbclid: traffic?.fbclid || undefined,
+      gclid: traffic?.gclid || undefined,
+      landingUrl: traffic?.landingUrl || undefined,
+      referrerUrl: traffic?.referrerUrl || undefined,
     };
 
     setStatus("creating");
@@ -1787,11 +1811,11 @@ function PaymentRegistrationFormInner() {
                   <FieldError message={errors.address} />
                 </div>
 
-                {/* Streamlined Coupon Code Box — Fixed Cutoff/Overlap UI */}
+                {/* Streamlined Coupon & Partner Code Box */}
                 <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Tag className="h-3.5 w-3.5 text-amber-400" /> Have a Coupon Code?
+                      <Tag className="h-3.5 w-3.5 text-amber-400" /> Have a Coupon or Partner Code?
                       <span className="text-[9.5px] font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded uppercase">
                         Optional
                       </span>
@@ -1807,6 +1831,25 @@ function PaymentRegistrationFormInner() {
                       </button>
                     )}
                   </div>
+
+                  {(appliedPartnerCode || activeAffCode) && (
+                    <div className="flex items-center justify-between rounded-xl bg-orange-500/10 border border-orange-500/30 px-3 py-2 text-[11.5px]">
+                      <div className="flex items-center gap-2 text-orange-200">
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-slate-950 text-[10px] font-black">
+                          ✓
+                        </span>
+                        <span>
+                          Partner Referral:{" "}
+                          <strong className="font-mono text-orange-300">
+                            {appliedPartnerCode?.code || activeAffCode}
+                          </strong>
+                          {appliedPartnerCode?.handle ? (
+                            <span className="text-orange-300/80"> ({appliedPartnerCode.handle})</span>
+                          ) : null}
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   {appliedCoupon ? (
                     <div className="flex items-center justify-between rounded-xl bg-emerald-500/15 border border-emerald-500/30 px-3.5 py-2.5 text-xs">
@@ -1848,7 +1891,7 @@ function PaymentRegistrationFormInner() {
                       <div className="relative flex items-center">
                         <input
                           type="text"
-                          placeholder="Enter coupon or promo code"
+                          placeholder="Enter coupon or collaborator code"
                           value={couponInput}
                           onChange={(e) => {
                             setCouponInput(e.target.value.toUpperCase());

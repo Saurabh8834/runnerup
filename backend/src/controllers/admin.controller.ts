@@ -317,6 +317,49 @@ async function getUserStats(): Promise<CachedUserStats> {
 }
 
 
+function buildRegistrationSourceFilter(source?: string): Prisma.RegistrationWhereInput {
+  const normalized = source?.trim().toUpperCase();
+  if (!normalized) return {};
+  if (normalized === "PARTNER") {
+    return { OR: [{ trafficChannel: "PARTNER" }, { affiliateAttrib: { isNot: null } }] };
+  }
+  if (normalized === "LEGACY") {
+    return { trafficChannel: null, affiliateAttrib: { is: null } };
+  }
+  return { trafficChannel: normalized };
+}
+
+async function fetchTrafficBreakdown(eventId?: string, sinceDate?: Date | null) {
+  const eventSql = eventId
+    ? Prisma.sql`r."eventId" = ${eventId}`
+    : Prisma.sql`e.slug = ANY(${REAL_EVENT_SLUGS})`;
+  const sinceSql = sinceDate ? Prisma.sql`AND r."registeredAt" >= ${sinceDate}` : Prisma.empty;
+
+  const rows = await prisma.$queryRaw<
+    Array<{ channel: string; total: number; paid: number }>
+  >(Prisma.sql`
+    SELECT
+      CASE
+        WHEN r."trafficChannel" IS NOT NULL THEN r."trafficChannel"
+        WHEN aa.id IS NOT NULL THEN 'PARTNER'
+        ELSE 'LEGACY'
+      END AS channel,
+      COUNT(*)::int AS total,
+      COUNT(*) FILTER (WHERE p.status::text = 'PAID' OR r.status::text IN ('CONFIRMED', 'COMPLETED'))::int AS paid
+    FROM "Registration" r
+    INNER JOIN "Event" e ON e.id = r."eventId"
+    LEFT JOIN "affiliate_attributions" aa ON aa."registrationId" = r.id
+    LEFT JOIN "Payment" p ON p."registrationId" = r.id
+    WHERE ${eventSql} ${sinceSql}
+    GROUP BY channel
+  `);
+
+  return rows.reduce<Record<string, { total: number; paid: number }>>((acc, row) => {
+    acc[row.channel] = { total: Number(row.total ?? 0), paid: Number(row.paid ?? 0) };
+    return acc;
+  }, {});
+}
+
 export async function adminOverview(request: AuthenticatedRequest, response: Response) {
   const timeRange = (typeof request.query.range === "string" ? request.query.range.toLowerCase().trim() : "all") as "today" | "3d" | "7d" | "30d" | "all";
   const eventFilter = q(request, "eventId");
@@ -416,6 +459,7 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
     recentPayments,
     trendPayments,
     trendRegs,
+    trafficBreakdown,
   ] = await Promise.all([
     // Real official challenges only (metadata only, no nested registrations)
     prisma.event.findMany({
@@ -531,6 +575,7 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
         user: { select: { name: true, email: true } },
         event: { select: { title: true, slug: true } },
         payment: { select: { status: true, amountInPaise: true } },
+        affiliateAttrib: { select: { code: true, status: true } },
       },
     }),
     prisma.payment.findMany({
@@ -542,6 +587,7 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
           include: {
             user: { select: { name: true, email: true } },
             event: { select: { title: true } },
+            affiliateAttrib: { select: { code: true, status: true } },
           },
         },
       },
@@ -563,6 +609,7 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
       },
       select: { registeredAt: true },
     }),
+    fetchTrafficBreakdown(eventFilter, sinceDate),
   ]);
 
   const totalEventsCount = allEventsList.length;
@@ -704,6 +751,7 @@ export async function adminOverview(request: AuthenticatedRequest, response: Res
       })),
       recentRegistrations: recentRegs,
       recentPayments,
+      trafficBreakdown,
     },
   };
 
@@ -897,6 +945,7 @@ export async function adminListRegistrations(request: AuthenticatedRequest, resp
   const status = q(request, "status");
   const proofStatus = q(request, "proofStatus");
   const eventId = q(request, "eventId");
+  const source = q(request, "source")?.toUpperCase();
   const search = q(request, "q");
   const searchVariants = search ? getSearchVariants(search) : [];
 
@@ -904,8 +953,11 @@ export async function adminListRegistrations(request: AuthenticatedRequest, resp
     ? { eventId }
     : { event: { slug: { in: REAL_EVENT_SLUGS } } };
 
+  const sourceFilter = buildRegistrationSourceFilter(source);
+
   const where: Prisma.RegistrationWhereInput = {
     ...eventFilter,
+    ...sourceFilter,
     ...(status ? { status: status as never } : {}),
     ...(proofStatus ? { proofStatus: proofStatus as never } : {}),
     ...(search
@@ -925,9 +977,9 @@ export async function adminListRegistrations(request: AuthenticatedRequest, resp
       : {}),
   };
 
-  const isFiltered = Boolean(status || proofStatus || eventId || search);
+  const isFiltered = Boolean(status || proofStatus || eventId || search || source);
 
-  const [stats, items] = await Promise.all([
+  const [stats, items, trafficBreakdown] = await Promise.all([
     isFiltered
       ? Promise.all([
           prisma.registration.count({ where }),
@@ -962,12 +1014,26 @@ export async function adminListRegistrations(request: AuthenticatedRequest, resp
         registeredAt: true,
         shippingCity: true,
         shippingState: true,
+        trafficChannel: true,
+        utmSource: true,
+        utmMedium: true,
+        utmCampaign: true,
+        fbclid: true,
+        gclid: true,
+        landingUrl: true,
+        referrerUrl: true,
+        affiliateAttrib: { select: { code: true, status: true } },
         user: { select: { id: true, name: true, email: true, phone: true, clerkId: true } },
         event: { select: { id: true, title: true, slug: true, priceInPaise: true } },
         payment: { select: { status: true, amountInPaise: true, paidAt: true } },
       },
     }),
+    fetchTrafficBreakdown(eventId),
   ]);
+
+  const sourceCounts = Object.fromEntries(
+    Object.entries(trafficBreakdown).map(([channel, counts]) => [channel, counts.total]),
+  );
 
   response.json({
     data: items,
@@ -975,6 +1041,7 @@ export async function adminListRegistrations(request: AuthenticatedRequest, resp
       total: stats.total,
       paidCount: stats.paidCount,
       unpaidCount: stats.unpaidCount,
+      sourceCounts,
       page,
       pageSize,
       totalPages: Math.max(1, Math.ceil(stats.total / pageSize)),
@@ -1440,56 +1507,45 @@ export async function adminListPayments(request: AuthenticatedRequest, response:
   const { page, pageSize, skip } = parsePage(request);
   const status = q(request, "status");
   const eventId = q(request, "eventId");
+  const source = q(request, "source")?.toUpperCase();
   const search = q(request, "q");
   const searchVariants = search ? getSearchVariants(search) : [];
 
-  const regScope: Prisma.RegistrationWhereInput = eventId
-    ? { eventId }
-    : { event: { slug: { in: REAL_EVENT_SLUGS } } };
-
-  const eventPaymentScope: Prisma.PaymentWhereInput = eventId
-    ? { registration: { eventId } }
-    : { registration: { event: { slug: { in: REAL_EVENT_SLUGS } } } };
+  const regScope: Prisma.RegistrationWhereInput = {
+    ...(eventId ? { eventId } : { event: { slug: { in: REAL_EVENT_SLUGS } } }),
+    ...buildRegistrationSourceFilter(source),
+  };
 
   const where: Prisma.PaymentWhereInput = {
-    ...eventPaymentScope,
+    registration: regScope,
     ...(status ? { status: status as never } : {}),
     ...(search
       ? {
         OR: [
           ...searchVariants.map((v) => ({
             razorpayOrderId: { contains: v, mode: "insensitive" as const },
-            ...(eventId
-      ? { registration: { eventId } }
-      : { registration: { event: { slug: { in: REAL_EVENT_SLUGS } } } }),
           })),
           ...searchVariants.map((v) => ({
             razorpayPaymentId: { contains: v, mode: "insensitive" as const },
-            ...(eventId
-      ? { registration: { eventId } }
-      : { registration: { event: { slug: { in: REAL_EVENT_SLUGS } } } }),
           })),
           {
             registration: {
-              ...regScope,
               user: {
                 OR: [
-                  { name: { contains: search, mode: "insensitive" } },
-                  { email: { contains: search, mode: "insensitive" } },
-                  { phone: { contains: search, mode: "insensitive" } },
+                  { name: { contains: search, mode: "insensitive" as const } },
+                  { email: { contains: search, mode: "insensitive" as const } },
+                  { phone: { contains: search, mode: "insensitive" as const } },
                 ],
               },
             },
           },
           {
             registration: {
-              ...regScope,
-              shippingPhone: { contains: search, mode: "insensitive" },
+              shippingPhone: { contains: search, mode: "insensitive" as const },
             },
           },
           ...searchVariants.map((v) => ({
             registration: {
-              ...regScope,
               bibNumber: { contains: v, mode: "insensitive" as const },
             },
           })),
@@ -1498,7 +1554,7 @@ export async function adminListPayments(request: AuthenticatedRequest, response:
       : {}),
   };
 
-  const [total, items, eventPaidStats] = await Promise.all([
+  const [total, items, eventPaidStats, trafficBreakdown] = await Promise.all([
     prisma.payment.count({ where }),
     prisma.payment.findMany({
       where,
@@ -1510,6 +1566,7 @@ export async function adminListPayments(request: AuthenticatedRequest, response:
           include: {
             user: { select: { name: true, email: true, phone: true } },
             event: { select: { id: true, title: true, slug: true, status: true, startsAt: true, endsAt: true } },
+            affiliateAttrib: { select: { code: true, status: true } },
           },
         },
       },
@@ -1524,11 +1581,15 @@ export async function adminListPayments(request: AuthenticatedRequest, response:
           _count: true,
         })
       : null,
+    fetchTrafficBreakdown(eventId),
   ]);
 
   const globalStats = !eventId ? await getPaymentStats() : null;
   const paidCount = eventId ? (eventPaidStats?._count ?? 0) : (globalStats?.paidCount ?? 0);
   const paidRevenueInPaise = eventId ? (eventPaidStats?._sum?.amountInPaise ?? 0) : (globalStats?.paidRevenueInPaise ?? 0);
+  const sourceCounts = Object.fromEntries(
+    Object.entries(trafficBreakdown).map(([channel, counts]) => [channel, counts.total]),
+  );
 
   response.json({
     data: items,
@@ -1540,6 +1601,7 @@ export async function adminListPayments(request: AuthenticatedRequest, response:
       paidCount,
       unpaidCount: Math.max(0, total - paidCount),
       paidRevenueInPaise,
+      sourceCounts,
       eventId: eventId || null,
     },
   });
@@ -2977,6 +3039,7 @@ export async function adminListCertificates(request: AuthenticatedRequest, respo
           include: {
             user: { select: { name: true, email: true } },
             event: { select: { title: true } },
+            affiliateAttrib: { select: { code: true, status: true } },
           },
         },
       },

@@ -8,8 +8,9 @@ import { adminFetch, downloadAdminExport, formatDateTime, formatInrFromPaise, ge
 import { AdminPageHeader, CustomerStatusDot, AdminPagination } from "../ui";
 import { AdminEventScopeBar, EventScopeItem } from "../admin-event-scope";
 import { useAdminEventScope } from "../admin-event-context";
+import { TRAFFIC_CHANNEL_META, TRAFFIC_CHANNEL_ORDER, TrafficSourceBadge, TrafficSourceFields } from "../traffic-badge";
 
-type Row = {
+type Row = TrafficSourceFields & {
   id: string;
   bibNumber: string;
   distance: string;
@@ -89,6 +90,7 @@ export default function AdminRegistrationsPage() {
     total: number;
     paidCount: number;
     unpaidCount: number;
+    sourceCounts?: Record<string, number>;
     page: number;
     pageSize: number;
     totalPages: number;
@@ -96,6 +98,7 @@ export default function AdminRegistrationsPage() {
     total: 0,
     paidCount: 0,
     unpaidCount: 0,
+    sourceCounts: {},
     page: 1,
     pageSize: 50,
     totalPages: 1,
@@ -103,6 +106,7 @@ export default function AdminRegistrationsPage() {
   const [searchInput, setSearchInput] = useState("");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
   const {
     events,
     selectedEventId,
@@ -146,6 +150,7 @@ export default function AdminRegistrationsPage() {
       });
       if (q.trim()) params.set("q", q.trim());
       if (status) params.set("status", status);
+      if (sourceFilter) params.set("source", sourceFilter);
       if (selectedEventId) params.set("eventId", selectedEventId);
       const json = await adminFetch<{
         data: Row[];
@@ -153,6 +158,7 @@ export default function AdminRegistrationsPage() {
           total: number;
           paidCount?: number;
           unpaidCount?: number;
+          sourceCounts?: Record<string, number>;
           page?: number;
           pageSize?: number;
           totalPages?: number;
@@ -173,6 +179,7 @@ export default function AdminRegistrationsPage() {
         total: totalCount,
         paidCount: paid,
         unpaidCount: json.meta.unpaidCount ?? Math.max(0, totalCount - paid),
+        sourceCounts: json.meta.sourceCounts ?? {},
         page: json.meta?.page ?? targetPage,
         pageSize: json.meta?.pageSize ?? targetPageSize,
         totalPages: computedTotalPages,
@@ -188,7 +195,7 @@ export default function AdminRegistrationsPage() {
         setLoading(false);
       }
     }
-  }, [getToken, isSignedIn, q, selectedEventId, status]);
+  }, [getToken, isSignedIn, q, selectedEventId, sourceFilter, status]);
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
@@ -327,6 +334,21 @@ export default function AdminRegistrationsPage() {
             </option>
           ))}
         </select>
+        <select
+          className="input"
+          onChange={(e) => {
+            setSourceFilter(e.target.value);
+            setPage(1);
+          }}
+          value={sourceFilter}
+        >
+          <option value="">All traffic sources</option>
+          {TRAFFIC_CHANNEL_ORDER.map((channelKey) => (
+            <option key={channelKey} value={channelKey}>
+              {TRAFFIC_CHANNEL_META[channelKey].label} ({meta.sourceCounts?.[channelKey] ?? 0})
+            </option>
+          ))}
+        </select>
         <button
           className="btn btn-primary"
           onClick={() => {
@@ -357,7 +379,7 @@ export default function AdminRegistrationsPage() {
         <table className="table-clean min-w-[840px]">
           <thead>
             <tr>
-              {["Bib", "Customer / Runner", "Event", "Distance", "Status", "Proof", "Payment", "Registered", "Actions"].map(
+              {["Bib", "Customer / Runner", "Event", "Distance", "Source", "Status", "Proof", "Payment", "Registered", "Actions"].map(
                 (h) => (
                   <th key={h || "actions"}>{h}</th>
                 ),
@@ -383,6 +405,9 @@ export default function AdminRegistrationsPage() {
                   </td>
                   <td>{row.event.title}</td>
                   <td>{row.distance}</td>
+                  <td>
+                    <TrafficSourceBadge compact showDetails source={row} />
+                  </td>
                   <td>
                     <RegistrationStatusBadge status={row.status} />
                   </td>

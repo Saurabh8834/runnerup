@@ -6,6 +6,7 @@ const COOKIE_NAME = "ru_ref";
 const AFFILIATE_CHANGE_EVENT = "ru-affiliate-change";
 const MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 days
 const trackedClicksInMemory = new Set<string>();
+const trackedCheckoutsInMemory = new Set<string>();
 
 const GENERIC_UTM_SOURCES = new Set([
   "INSTAGRAM",
@@ -173,6 +174,59 @@ export function useAffiliateCode(): string | null {
   );
 }
 
+export function setManualAffiliate(rawCode: string, sourceLabel?: string): StoredAffiliate | null {
+  if (typeof window === "undefined") return null;
+  const code = normalizeAffiliateCode(rawCode);
+  if (!code || code.length < 3) return null;
+  const entry: StoredAffiliate = {
+    code,
+    attributionSource: sourceLabel || `Checkout Code (${code})`,
+    sourceUrl: window.location.href.slice(0, 300),
+    capturedAt: new Date().toISOString(),
+  };
+  persistAffiliate(entry);
+  return entry;
+}
+
+function trackCheckoutStageIfNeeded(code: string, eventSlug?: string) {
+  if (typeof window === "undefined") return;
+  if (!window.location.pathname.startsWith("/register")) return;
+  const checkoutKey = `ru_ref_checkout_${code}`;
+  let alreadyTracked = trackedCheckoutsInMemory.has(checkoutKey);
+  if (!alreadyTracked) {
+    try {
+      alreadyTracked = Boolean(window.sessionStorage.getItem(checkoutKey));
+    } catch {
+      // ignore
+    }
+  }
+  if (alreadyTracked) return;
+
+  trackedCheckoutsInMemory.add(checkoutKey);
+  void resilientFetch("/api/partners/track-click", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      code,
+      eventSlug,
+      pathname: window.location.pathname,
+      stage: "checkout",
+    }),
+    timeoutMs: 8000,
+  })
+    .then((res) => {
+      if (!res.ok) return;
+      try {
+        window.sessionStorage.setItem(checkoutKey, "1");
+      } catch {
+        // ignore
+      }
+    })
+    .catch(() => {
+      trackedCheckoutsInMemory.delete(checkoutKey);
+    });
+}
+
 export function captureAffiliateFromUrl(): StoredAffiliate | null {
   if (typeof window === "undefined") return null;
   const params = new URLSearchParams(window.location.search);
@@ -205,6 +259,10 @@ export function captureAffiliateFromUrl(): StoredAffiliate | null {
   }
 
   if (!code) {
+    if (previousStored?.code) {
+      const eventSlug = params.get("event")?.trim() || undefined;
+      trackCheckoutStageIfNeeded(previousStored.code, eventSlug);
+    }
     return previousStored;
   }
 
@@ -233,6 +291,7 @@ export function captureAffiliateFromUrl(): StoredAffiliate | null {
 
   // Deduplicate once per session per partner code (do not double-count /events -> /register navigation)
   const sessionKey = `ru_ref_clicked_${code}`;
+  const eventSlug = params.get("event")?.trim() || undefined;
   let alreadyTracked = trackedClicksInMemory.has(sessionKey);
   if (!alreadyTracked) {
     try {
@@ -244,7 +303,6 @@ export function captureAffiliateFromUrl(): StoredAffiliate | null {
 
   if (!alreadyTracked) {
     trackedClicksInMemory.add(sessionKey);
-    const eventSlug = params.get("event")?.trim() || undefined;
     void resilientFetch("/api/partners/track-click", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -252,6 +310,7 @@ export function captureAffiliateFromUrl(): StoredAffiliate | null {
         code,
         eventSlug,
         pathname: window.location.pathname,
+        stage: "landing",
       }),
       timeoutMs: 8000,
     })
@@ -282,6 +341,8 @@ export function captureAffiliateFromUrl(): StoredAffiliate | null {
         trackedClicksInMemory.delete(sessionKey);
       });
   }
+
+  trackCheckoutStageIfNeeded(code, eventSlug);
 
   return entry;
 }

@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { captureAffiliateFromUrl } from "../../lib/affiliate";
+import { captureTrafficSourceFromUrl } from "../../lib/traffic-source";
 
 function AffiliateTrackerInner() {
   const pathname = usePathname();
@@ -10,7 +11,8 @@ function AffiliateTrackerInner() {
   const searchKey = searchParams.toString();
 
   useEffect(() => {
-    captureAffiliateFromUrl();
+    const aff = captureAffiliateFromUrl();
+    captureTrafficSourceFromUrl(Boolean(aff?.code));
   }, [pathname, searchKey]);
 
   return null;

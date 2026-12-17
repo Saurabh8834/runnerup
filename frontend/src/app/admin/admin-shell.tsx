@@ -960,6 +960,7 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [me, setMe] = useState<AdminMe | null>(null);
   const [emergencyToken, setEmergencyTokenState] = useState<string | null>(null);
+  const [clerkTimedOut, setClerkTimedOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -969,6 +970,12 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setEmergencyTokenState(getEmergencyAdminToken());
   }, []);
+
+  useEffect(() => {
+    if (isLoaded || emergencyToken) return;
+    const timer = setTimeout(() => setClerkTimedOut(true), 2500);
+    return () => clearTimeout(timer);
+  }, [isLoaded, emergencyToken]);
 
   const handleSignOut = useCallback(() => {
     clearEmergencyAdminSession();
@@ -1050,7 +1057,7 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
   }, [getToken, isSignedIn, user?.id, user?.primaryEmailAddress?.emailAddress]);
 
   useEffect(() => {
-    if (!isLoaded && !emergencyToken) return;
+    if (!isLoaded && !clerkTimedOut && !emergencyToken) return;
     if (!effectiveSignedIn) {
       setLoading(false);
       setMe(null);
@@ -1061,13 +1068,13 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
     }
     if (meLoadedRef.current && me) return;
     void loadMe();
-  }, [isLoaded, effectiveSignedIn, emergencyToken, loadMe, me]);
+  }, [clerkTimedOut, isLoaded, effectiveSignedIn, emergencyToken, loadMe, me]);
 
   const isActive = (href: string) =>
     href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
 
   /* ── Gates ─────────────────────────────────────────────── */
-  if ((!isLoaded && !emergencyToken) || (effectiveSignedIn && loading)) {
+  if ((!isLoaded && !clerkTimedOut && !emergencyToken) || (effectiveSignedIn && loading)) {
     return <GateLoading />;
   }
 

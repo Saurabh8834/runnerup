@@ -7,6 +7,7 @@ import { adminFetch, downloadAdminExport, formatDateTime, formatInrFromPaise, ge
 import { AdminPageHeader, CustomerStatusDot, AdminPagination } from "../ui";
 import { AdminEventScopeBar, EventScopeItem } from "../admin-event-scope";
 import { useAdminEventScope } from "../admin-event-context";
+import { TRAFFIC_CHANNEL_META, TRAFFIC_CHANNEL_ORDER, TrafficSourceBadge, TrafficSourceFields } from "../traffic-badge";
 
 type PaymentRow = {
   id: string;
@@ -16,7 +17,7 @@ type PaymentRow = {
   razorpayPaymentId: string | null;
   createdAt: string;
   paidAt: string | null;
-  registration: {
+  registration: TrafficSourceFields & {
     bibNumber: string;
     shippingPhone?: string | null;
     user: { name: string; email: string; phone?: string | null };
@@ -34,6 +35,7 @@ export default function AdminPaymentsPage() {
     paidCount: number;
     paidRevenueInPaise: number;
     total: number;
+    sourceCounts?: Record<string, number>;
     page: number;
     pageSize: number;
     totalPages: number;
@@ -41,11 +43,13 @@ export default function AdminPaymentsPage() {
     paidCount: 0,
     paidRevenueInPaise: 0,
     total: 0,
+    sourceCounts: {},
     page: 1,
     pageSize: 50,
     totalPages: 1,
   });
   const [status, setStatus] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
   const {
     events,
     selectedEventId,
@@ -107,6 +111,7 @@ export default function AdminPaymentsPage() {
         pageSize: String(targetPageSize),
       });
       if (status) params.set("status", status);
+      if (sourceFilter) params.set("source", sourceFilter);
       if (selectedEventId && selectedEventId !== "all") {
         params.set("eventId", selectedEventId);
       }
@@ -117,6 +122,7 @@ export default function AdminPaymentsPage() {
           paidCount: number;
           paidRevenueInPaise: number;
           total: number;
+          sourceCounts?: Record<string, number>;
           page?: number;
           pageSize?: number;
           totalPages?: number;
@@ -133,6 +139,7 @@ export default function AdminPaymentsPage() {
         paidCount: json.meta?.paidCount ?? 0,
         paidRevenueInPaise: json.meta?.paidRevenueInPaise ?? 0,
         total: totalItems,
+        sourceCounts: json.meta?.sourceCounts ?? {},
         page: json.meta?.page ?? targetPage,
         pageSize: json.meta?.pageSize ?? targetPageSize,
         totalPages: computedTotalPages,
@@ -147,7 +154,7 @@ export default function AdminPaymentsPage() {
         setLoading(false);
       }
     }
-  }, [getToken, isSignedIn, q, selectedEventId, status]);
+  }, [getToken, isSignedIn, q, selectedEventId, sourceFilter, status]);
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
@@ -288,6 +295,21 @@ export default function AdminPaymentsPage() {
             </option>
           ))}
         </select>
+        <select
+          className="input"
+          onChange={(e) => {
+            setSourceFilter(e.target.value);
+            setPage(1);
+          }}
+          value={sourceFilter}
+        >
+          <option value="">All traffic sources</option>
+          {TRAFFIC_CHANNEL_ORDER.map((channelKey) => (
+            <option key={channelKey} value={channelKey}>
+              {TRAFFIC_CHANNEL_META[channelKey].label} ({meta.sourceCounts?.[channelKey] ?? 0})
+            </option>
+          ))}
+        </select>
         <button
           className="btn btn-primary"
           onClick={() => {
@@ -307,7 +329,7 @@ export default function AdminPaymentsPage() {
         <table className="table-clean min-w-[880px]">
           <thead>
             <tr>
-              {["Amount", "Payment Status", "Customer / Runner", "Event", "Bib", "Razorpay Order ID", "When", "Actions"].map(
+              {["Amount", "Payment Status", "Source", "Customer / Runner", "Event", "Bib", "Razorpay Order ID", "When", "Actions"].map(
                 (h) => (
                   <th key={h}>{h}</th>
                 ),
@@ -333,6 +355,9 @@ export default function AdminPaymentsPage() {
                       paidLabel="PAID"
                       unpaidLabel={row.status}
                     />
+                  </td>
+                  <td>
+                    <TrafficSourceBadge compact showDetails source={row.registration} />
                   </td>
                   <td>
                     <div className="flex items-center gap-2">

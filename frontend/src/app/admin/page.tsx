@@ -28,6 +28,7 @@ import { adminFetch, formatDateTime, formatInrFromPaise, getFastAdminToken } fro
 import { AdminEmpty, AdminPageHeader, AdminPanel, AdminStat, CustomerStatusDot } from "./ui";
 import { AdminEventScopeBar } from "./admin-event-scope";
 import { useAdminEventScope } from "./admin-event-context";
+import { TRAFFIC_CHANNEL_META, TRAFFIC_CHANNEL_ORDER, TrafficSourceBadge, TrafficSourceFields } from "./traffic-badge";
 
 type EventBreakdown = {
   eventId: string;
@@ -92,27 +93,30 @@ type Overview = {
     endsAt?: string;
     proofClosesAt?: string;
   }>;
-  recentRegistrations: Array<{
-    id: string;
-    bibNumber: string;
-    distance: string;
-    status: string;
-    registeredAt: string;
-    user: { name: string; email: string };
-    event: { title: string; slug: string };
-    payment?: { status: string; amountInPaise: number } | null;
-  }>;
+  recentRegistrations: Array<
+    TrafficSourceFields & {
+      id: string;
+      bibNumber: string;
+      distance: string;
+      status: string;
+      registeredAt: string;
+      user: { name: string; email: string };
+      event: { title: string; slug: string };
+      payment?: { status: string; amountInPaise: number } | null;
+    }
+  >;
   recentPayments: Array<{
     id: string;
     status: string;
     amountInPaise: number;
     createdAt: string;
-    registration: {
+    registration: TrafficSourceFields & {
       bibNumber: string;
       user: { name: string };
       event: { title: string };
     };
   }>;
+  trafficBreakdown?: Record<string, { total: number; paid: number }>;
 };
 
 type CollaboratorRow = {
@@ -145,8 +149,10 @@ type CollaboratorSummary = {
   excludedEventSlugs: string[];
   promoLink: string;
   clickCount: number;
+  checkoutOpenCount?: number;
   metrics: {
     totalStarted: number;
+    checkoutOpenCount?: number;
     paidCount: number;
     unpaidCount: number;
     grossPaidPaise: number;
@@ -1358,7 +1364,12 @@ export default function AdminOverviewPage() {
                             <div className="mt-1 text-[10px] text-(--muted)">All events</div>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 font-mono font-bold text-(--foreground)">{partner.clickCount}</td>
+                        <td className="px-4 py-3.5 font-mono font-bold text-(--foreground)">
+                          {partner.clickCount}
+                          <div className="text-[10px] font-sans font-semibold text-sky-400">
+                            {partner.metrics.checkoutOpenCount ?? partner.checkoutOpenCount ?? 0} checkout
+                          </div>
+                        </td>
                         <td className="px-4 py-3.5 text-xs">
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">{partner.metrics.paidCount} Paid</span>
                           {" · "}
@@ -1481,6 +1492,44 @@ export default function AdminOverviewPage() {
         )}
       </div>
 
+      {/* ── TRAFFIC SOURCES & ATTRIBUTION SUMMARY ───────────── */}
+      <AdminPanel
+        title="Traffic Sources & Ad Attribution"
+        subtitle="Where registrations and paid orders originated (UTM, Meta fbclid, Google gclid, Partner links)"
+        action={
+          <Link className="admin-link" href="/admin/registrations">
+            Filter in Registrations
+          </Link>
+        }
+      >
+        <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+          {TRAFFIC_CHANNEL_ORDER.map((channelKey) => {
+            const meta = TRAFFIC_CHANNEL_META[channelKey];
+            const bucket = data?.trafficBreakdown?.[channelKey] ?? { total: 0, paid: 0 };
+            return (
+              <div
+                key={channelKey}
+                className="rounded-xl border border-(--border) bg-(--surface) px-3 py-2.5 flex flex-col justify-between gap-1.5"
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-(--muted)">
+                  <span className={`h-2 w-2 rounded-full shrink-0 ${meta.dotClass}`} />
+                  <span className="truncate" title={meta.label}>
+                    {meta.shortLabel}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-lg font-extrabold font-mono text-(--foreground)">
+                    {bucket.paid}
+                    <span className="text-[11px] font-normal text-(--muted) ml-1">paid</span>
+                  </span>
+                  <span className="text-[11px] font-mono text-(--muted)">{bucket.total} reg</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </AdminPanel>
+
       {/* ── RECENT REGISTRATIONS & RECENT PAYMENTS SPLIT ───────── */}
       <div className="admin-split">
         <AdminPanel
@@ -1510,8 +1559,9 @@ export default function AdminOverviewPage() {
                       />
                       <span>{row.user.name}</span>
                     </div>
-                    <div className="sub pl-4.5">
-                      {row.event.title} · {row.distance} · {row.bibNumber}
+                    <div className="sub pl-4.5 flex flex-wrap items-center gap-1.5">
+                      <span>{row.event.title} · {row.distance} · {row.bibNumber}</span>
+                      <TrafficSourceBadge compact source={row} />
                     </div>
                   </div>
                   <div className="right">
@@ -1547,8 +1597,9 @@ export default function AdminOverviewPage() {
                       <CustomerStatusDot isPaid={row.status === "PAID"} />
                       <span>{row.registration.user.name}</span>
                     </div>
-                    <div className="sub pl-4.5">
-                      {row.registration.event.title} · {row.registration.bibNumber}
+                    <div className="sub pl-4.5 flex flex-wrap items-center gap-1.5">
+                      <span>{row.registration.event.title} · {row.registration.bibNumber}</span>
+                      <TrafficSourceBadge compact source={row.registration} />
                     </div>
                   </div>
                   <div className="right">
