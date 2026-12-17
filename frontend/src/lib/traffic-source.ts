@@ -29,12 +29,14 @@ function classifyChannel(params: {
   fbclid?: string;
   gclid?: string;
   referrerUrl?: string;
+  userAgent?: string;
 }): TrafficChannel {
   if (params.hasPartner) return "PARTNER";
 
   const src = (params.utmSource || "").toLowerCase();
   const med = (params.utmMedium || "").toLowerCase();
   const ref = (params.referrerUrl || "").toLowerCase();
+  const ua = (params.userAgent || "").toLowerCase();
 
   const isPaidMedium = ["cpc", "ppc", "paid", "paidsocial", "paid_social", "ads", "ad"].some((m) =>
     med.includes(m),
@@ -52,8 +54,18 @@ function classifyChannel(params: {
     return "GOOGLE_ADS";
   }
 
-  if (src === "ig" || src === "instagram" || ref.includes("instagram.com") || ref.includes("l.instagram.com")) {
+  if (
+    src === "ig" ||
+    src === "instagram" ||
+    ref.includes("instagram.com") ||
+    ref.includes("l.instagram.com") ||
+    ua.includes("instagram")
+  ) {
     return "INSTAGRAM";
+  }
+
+  if (/fban|fbav|fb_iab|fbios|facebook/.test(ua) || ref.includes("facebook.com") || ref.includes("l.facebook.com")) {
+    return "META_ADS";
   }
 
   if (ref.includes("google.") || ref.includes("bing.") || ref.includes("duckduckgo.") || ref.includes("yahoo.")) {
@@ -65,6 +77,10 @@ function classifyChannel(params: {
   }
 
   return "DIRECT";
+}
+
+function readUserAgent(): string {
+  return typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
 }
 
 function readExternalReferrer(): string | undefined {
@@ -104,6 +120,7 @@ export function getStoredTrafficSource(): StoredTrafficSource | null {
   const gclid = params.get("gclid")?.trim() || undefined;
   const hasPartner = Boolean(params.get("ref") || params.get("partner") || params.get("collab") || params.get("aff"));
   const referrerUrl = readExternalReferrer();
+  const userAgent = readUserAgent();
 
   return {
     utmSource,
@@ -111,7 +128,7 @@ export function getStoredTrafficSource(): StoredTrafficSource | null {
     utmCampaign,
     fbclid,
     gclid,
-    trafficChannel: classifyChannel({ hasPartner, utmSource, utmMedium, fbclid, gclid, referrerUrl }),
+    trafficChannel: classifyChannel({ hasPartner, utmSource, utmMedium, fbclid, gclid, referrerUrl, userAgent }),
     landingUrl: window.location.href.slice(0, 500),
     referrerUrl,
     capturedAt: new Date().toISOString(),
@@ -140,6 +157,7 @@ export function captureTrafficSourceFromUrl(hasActivePartner = false): StoredTra
     fbclid,
     gclid,
     referrerUrl,
+    userAgent: readUserAgent(),
   });
 
   // Preserve stronger initial channel unless upgraded to PARTNER or paid ad

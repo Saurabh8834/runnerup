@@ -197,6 +197,16 @@ export async function createRegistration(request: AuthenticatedRequest, response
     ? await resolveActivePartnerByCode(payload.affiliateCode)
     : null;
   const partnerEligible = Boolean(matchedPartner && isEventEligibleForPartner(matchedPartner, event.slug));
+  const hasClientTrafficPayload = Boolean(
+    payload.trafficChannel ||
+      payload.landingUrl ||
+      payload.utmSource ||
+      payload.utmMedium ||
+      payload.utmCampaign ||
+      payload.fbclid ||
+      payload.gclid ||
+      payload.referrerUrl,
+  );
   const resolvedTrafficChannel = partnerEligible
     ? "PARTNER"
     : payload.trafficChannel ||
@@ -206,7 +216,9 @@ export async function createRegistration(request: AuthenticatedRequest, response
           ? "GOOGLE_ADS"
           : payload.utmSource
             ? "CAMPAIGN"
-            : "DIRECT");
+            : hasClientTrafficPayload
+              ? "DIRECT"
+              : null);
 
   // Unique key is (userId + eventId + distance) — other events/distances are always allowed.
   const existingRegistration = await prisma.registration.findUnique({
@@ -227,6 +239,11 @@ export async function createRegistration(request: AuthenticatedRequest, response
       existingRegistration.status !== "COMPLETED" &&
       existingRegistration.payment?.status !== "PAID"
     ) {
+      const shouldUpgradeTraffic =
+        Boolean(resolvedTrafficChannel) &&
+        (!existingRegistration.trafficChannel ||
+          (existingRegistration.trafficChannel === "DIRECT" && resolvedTrafficChannel !== "DIRECT"));
+
       const updated = await prisma.registration.update({
         where: { id: existingRegistration.id },
         data: {
@@ -238,16 +255,18 @@ export async function createRegistration(request: AuthenticatedRequest, response
           shippingState: payload.shippingState,
           shippingPincode: payload.shippingPincode,
           activityType: selectedType,
-          ...(existingRegistration.trafficChannel ? {} : {
-            utmSource: payload.utmSource || null,
-            utmMedium: payload.utmMedium || null,
-            utmCampaign: payload.utmCampaign || null,
-            trafficChannel: resolvedTrafficChannel,
-            fbclid: payload.fbclid || null,
-            gclid: payload.gclid || null,
-            landingUrl: payload.landingUrl || null,
-            referrerUrl: payload.referrerUrl || null,
-          }),
+          ...(shouldUpgradeTraffic
+            ? {
+                utmSource: payload.utmSource || existingRegistration.utmSource || null,
+                utmMedium: payload.utmMedium || existingRegistration.utmMedium || null,
+                utmCampaign: payload.utmCampaign || existingRegistration.utmCampaign || null,
+                trafficChannel: resolvedTrafficChannel,
+                fbclid: payload.fbclid || existingRegistration.fbclid || null,
+                gclid: payload.gclid || existingRegistration.gclid || null,
+                landingUrl: payload.landingUrl || existingRegistration.landingUrl || null,
+                referrerUrl: payload.referrerUrl || existingRegistration.referrerUrl || null,
+              }
+            : {}),
         },
         include: { event: true, user: true, payment: true },
       });
