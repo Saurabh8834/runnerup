@@ -12,7 +12,7 @@ function getPartnerBackendBases(): string[] {
   const configured = (process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "")
     .trim()
     .replace(/\/+$/, "");
-  const bases = [RAILWAY_FALLBACK_URL, CLOUD_BACKEND_URL];
+  const bases = [CLOUD_BACKEND_URL, RAILWAY_FALLBACK_URL];
   if (
     configured &&
     !configured.includes("127.0.0.1") &&
@@ -25,8 +25,9 @@ function getPartnerBackendBases(): string[] {
 }
 
 /**
- * Queries 24/7 cloud backend (Railway) first with fallback to api.runnerup.in,
- * ensuring partner portals and click tracking never fail when the local laptop is offline.
+ * Queries live api.runnerup.in first with fallback to 24/7 Railway backend,
+ * ensuring partner portals and checkout-stage click tracking always stay up to date
+ * while remaining resilient if the primary backend is temporarily unreachable.
  */
 export async function fetchPartnerBackend(
   path: string,
