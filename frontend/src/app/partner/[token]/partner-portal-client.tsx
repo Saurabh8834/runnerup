@@ -194,8 +194,19 @@ export function PartnerPortalClient({
     };
   }, [initialData, initialNotFound, fetchPortalData]);
 
+  const isKineticPromo = Boolean(
+    data &&
+      !(data.excludedEventSlugs || []).some((slug) => slug.toLowerCase().includes("kinetic")) &&
+      (!data.promoLink || data.promoLink.includes("kinetic-run")),
+  );
+  const defaultPromoSlug = isKineticPromo
+    ? "kinetic-run-virtual-challenge-2026"
+    : "farmers-day-virtual-challenge-2026";
+  const promoEventTitle = isKineticPromo
+    ? "Kinetic Run Virtual Challenge 2026"
+    : "Farmers Day Virtual Challenge 2026";
   const promoLink = data
-    ? data.promoLink || `https://www.runnerup.in/events/farmers-day-virtual-challenge-2026?ref=${data.code}`
+    ? data.promoLink || `https://www.runnerup.in/events/${defaultPromoSlug}?ref=${data.code}`
     : "";
 
   const filteredRows = useMemo(() => {
@@ -341,7 +352,7 @@ export function PartnerPortalClient({
             </div>
             <p className="text-xs text-slate-400">
               Share this link in your Instagram bio, Stories, Reels, or WhatsApp for{" "}
-              <strong className="text-slate-200">Farmers Day Virtual Challenge 2026</strong> and upcoming events. Anyone who registers and completes payment through your link is automatically credited to you.
+              <strong className="text-slate-200">{promoEventTitle}</strong> and upcoming events. Anyone who registers and completes payment through your link is automatically credited to you.
             </p>
           </div>
 

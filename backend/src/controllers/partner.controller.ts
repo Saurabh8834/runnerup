@@ -156,6 +156,11 @@ function buildPartnerSummary(partner: any, includePii: boolean) {
     return { ...ev, settlementState };
   });
 
+  const kineticEligible = isEventEligibleForPartner(partner, "kinetic-run-virtual-challenge-2026");
+  const defaultEventSlug = kineticEligible
+    ? "kinetic-run-virtual-challenge-2026"
+    : "farmers-day-virtual-challenge-2026";
+
   return {
     id: partner.id,
     name: partner.name,
@@ -167,7 +172,7 @@ function buildPartnerSummary(partner: any, includePii: boolean) {
     commissionRateBps: partner.commissionRateBps,
     settlementMode: partner.settlementMode,
     excludedEventSlugs: partner.excludedEventSlugs || [],
-    promoLink: `https://www.runnerup.in/events/farmers-day-virtual-challenge-2026?ref=${partner.code}`,
+    promoLink: `https://www.runnerup.in/events/${defaultEventSlug}?ref=${partner.code}`,
     active: partner.active,
     clickCount: partner.clickCount,
     createdAt: partner.createdAt,

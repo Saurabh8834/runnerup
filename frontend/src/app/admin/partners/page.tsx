@@ -303,7 +303,9 @@ export default function AdminPartnersPage() {
                         <BadgeCheck className="h-3 w-3" /> {p.commissionRatePct}% One-Time Post-Event
                       </span>
                       <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-sky-300">
-                        Farmers Day &amp; Future (Kinetic Excluded)
+                        {(p.excludedEventSlugs || []).length === 0
+                          ? "Kinetic Run & All Open Events"
+                          : "Farmers Day & Future (Kinetic Excluded)"}
                       </span>
                       <span className="font-mono text-xs text-[var(--muted)]">?ref={p.code}</span>
                     </div>
