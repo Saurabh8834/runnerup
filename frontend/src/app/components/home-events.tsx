@@ -313,15 +313,7 @@ function EventCard({ event, index }: { event: PublicEvent; index: number }) {
 
           <div className="flex items-baseline gap-2 text-right">
             <span className="text-xs line-through font-mono text-slate-500">
-              {isCancerAwareness
-                ? "₹799"
-                : isFarmersDay
-                ? event.compareAtPrice
-                  ? event.compareAtPrice.startsWith("₹")
-                    ? event.compareAtPrice
-                    : `₹${event.compareAtPrice.replace(/^Rs\.\s*/, "")}`
-                  : "₹799"
-                : "₹549"}
+              {isCancerAwareness ? "₹799" : "₹549"}
             </span>
             <span className="font-mono text-xl font-black text-white">
               {isCancerAwareness
