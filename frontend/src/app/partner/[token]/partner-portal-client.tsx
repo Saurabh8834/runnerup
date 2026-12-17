@@ -196,8 +196,7 @@ export function PartnerPortalClient({
 
   const isKineticPromo = Boolean(
     data &&
-      !(data.excludedEventSlugs || []).some((slug) => slug.toLowerCase().includes("kinetic")) &&
-      (!data.promoLink || data.promoLink.includes("kinetic-run")),
+      !(data.excludedEventSlugs || []).some((slug) => slug.toLowerCase().includes("kinetic")),
   );
   const defaultPromoSlug = isKineticPromo
     ? "kinetic-run-virtual-challenge-2026"
@@ -206,7 +205,7 @@ export function PartnerPortalClient({
     ? "Kinetic Run Virtual Challenge 2026"
     : "Farmers Day Virtual Challenge 2026";
   const promoLink = data
-    ? data.promoLink || `https://www.runnerup.in/events/${defaultPromoSlug}?ref=${data.code}`
+    ? `https://www.runnerup.in/events/${defaultPromoSlug}?ref=${data.code}`
     : "";
 
   const filteredRows = useMemo(() => {

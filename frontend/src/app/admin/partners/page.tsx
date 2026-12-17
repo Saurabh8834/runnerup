@@ -289,8 +289,12 @@ export default function AdminPartnersPage() {
       ) : (
         <div className="space-y-6">
           {partners.map((p) => {
-            const promoUrl =
-              p.promoLink || `https://www.runnerup.in/events/farmers-day-virtual-challenge-2026?ref=${p.code}`;
+            const isKineticEligible = !(p.excludedEventSlugs || []).some((s) =>
+              s.toLowerCase().includes("kinetic"),
+            );
+            const promoUrl = `https://www.runnerup.in/events/${
+              isKineticEligible ? "kinetic-run-virtual-challenge-2026" : "farmers-day-virtual-challenge-2026"
+            }?ref=${p.code}`;
             const portalPath = `/partner/${p.portalToken}`;
             const portalFullUrl = `https://www.runnerup.in${portalPath}`;
 
