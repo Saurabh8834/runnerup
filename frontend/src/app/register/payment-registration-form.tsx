@@ -98,8 +98,8 @@ const fallbackEvents: RegisterEventOption[] = [
         {
           label: "Farmers Day Virtual Challenge 2026",
           value: "farmers-day-virtual-challenge-2026",
-          amount: "₹499",
-          priceInPaise: 49900,
+          amount: "₹599",
+          priceInPaise: 59900,
           distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
           activityTypes: ["running", "cycling", "walking"],
         },

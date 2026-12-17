@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { PageShell } from "../components/app-shell";
 import { EventsCatalog } from "./events-catalog";
 import { publicEvents } from "../data/events";
+import { fetchGroupedEvents } from "../../lib/events-api";
 
-export const revalidate = 300;
+export const revalidate = 60;
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://runnerup.in";
 
@@ -54,7 +55,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function EventsPage() {
+export default async function EventsPage() {
+  const serverGrouped = await fetchGroupedEvents().catch(() => null);
+
   const collectionSchema = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
@@ -113,7 +116,10 @@ export default function EventsPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema) }}
       />
       <div className="relative min-w-0 bg-[#080c10] pt-24 sm:pt-28">
-        <EventsCatalog />
+        <EventsCatalog
+          initialUpcoming={serverGrouped?.upcoming}
+          initialPast={serverGrouped?.past}
+        />
       </div>
     </PageShell>
   );

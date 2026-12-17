@@ -732,10 +732,26 @@ function NextChallengeLaunchpad() {
 
 let cachedGroupEvents: { data: any; timestamp: number } | null = null;
 
-export function EventsCatalog() {
-  const [upcoming, setUpcoming] = useState<PublicEvent[]>(() => deduplicateEvents(staticUpcomingEvents));
-  const [past, setPast] = useState<PublicEvent[]>(() => deduplicateEvents(staticPastEvents));
-  const [source, setSource] = useState<"api" | "static">("static");
+export function EventsCatalog({
+  initialUpcoming,
+  initialPast,
+}: {
+  initialUpcoming?: PublicEvent[];
+  initialPast?: PublicEvent[];
+}) {
+  const [upcoming, setUpcoming] = useState<PublicEvent[]>(() =>
+    deduplicateEvents([
+      ...(initialUpcoming ?? []),
+      ...(IS_FARMERS_DAY_LIVE ? [farmersDayEvent] : []),
+      ...staticUpcomingEvents,
+    ]),
+  );
+  const [past, setPast] = useState<PublicEvent[]>(() =>
+    deduplicateEvents(initialPast && initialPast.length > 0 ? initialPast : staticPastEvents),
+  );
+  const [source, setSource] = useState<"api" | "static">(
+    initialUpcoming && initialUpcoming.length > 0 ? "api" : "static",
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -759,9 +775,20 @@ export function EventsCatalog() {
         const pastApi = (json.data?.past ?? []) as ApiEvent[];
         if (cancelled) return;
 
+        const apiMappedUpcoming = upcomingApi
+          .map((event) => mapApiEventToPublic(event, "upcoming"))
+          .sort((a, b) => {
+            const aFarmer = a.slug.includes("farmer") ? 1 : 0;
+            const bFarmer = b.slug.includes("farmer") ? 1 : 0;
+            if (aFarmer !== bFarmer) return bFarmer - aFarmer;
+            const aKinetic = a.slug.includes("kinetic") ? 1 : 0;
+            const bKinetic = b.slug.includes("kinetic") ? 1 : 0;
+            return bKinetic - aKinetic;
+          });
+
         const mappedUpcoming = deduplicateEvents([
+          ...apiMappedUpcoming,
           ...(IS_FARMERS_DAY_LIVE ? [farmersDayEvent] : []),
-          ...upcomingApi.map((event) => mapApiEventToPublic(event, "upcoming")),
           cancerAwarenessEvent,
           kineticRunEvent,
         ]);

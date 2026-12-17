@@ -304,7 +304,7 @@ export const fetchOpenEvents = cache(async function fetchOpenEvents(options?: {
             startsAt: farmersDayEvent.startsAt!,
             endsAt: farmersDayEvent.endsAt!,
             distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
-            priceInPaise: 49900,
+            priceInPaise: 59900,
             paymentRequired: true,
             medalIncluded: true,
             featured: true,
@@ -334,6 +334,35 @@ export const fetchOpenEvents = cache(async function fetchOpenEvents(options?: {
     allPublicEvents.filter((event) => event.status === "upcoming"),
   );
   return limit != null ? fallback.slice(0, limit) : fallback;
+});
+
+/** Fetch grouped upcoming + past events for the /events catalog page (SSR + ISR). */
+export const fetchGroupedEvents = cache(async function fetchGroupedEvents(): Promise<{
+  upcoming: PublicEvent[];
+  past: PublicEvent[];
+} | null> {
+  try {
+    const json = await fetchBackendJsonWithFallback<{
+      data?: { upcoming?: ApiEvent[]; past?: ApiEvent[] };
+    }>("/api/events?group=true", 60);
+    if (!json?.data) return null;
+
+    const upcomingApi = (json.data.upcoming ?? [])
+      .map((event) => mapApiEventToPublic(event, "upcoming"))
+      .sort((a, b) => {
+        const aFarmer = a.slug.includes("farmer") ? 1 : 0;
+        const bFarmer = b.slug.includes("farmer") ? 1 : 0;
+        if (aFarmer !== bFarmer) return bFarmer - aFarmer;
+        const aKinetic = a.slug.includes("kinetic") ? 1 : 0;
+        const bKinetic = b.slug.includes("kinetic") ? 1 : 0;
+        return bKinetic - aKinetic;
+      });
+
+    const pastApi = (json.data.past ?? []).map((event) => mapApiEventToPublic(event, "past"));
+    return { upcoming: upcomingApi, past: pastApi };
+  } catch {
+    return null;
+  }
 });
 
 export type HomeMoment = {
