@@ -409,7 +409,9 @@ export async function fetchGalleryContent(category?: string) {
       category: string;
       image: string;
       meta?: string | null;
+      submittedBy?: string | null;
+      isVerifiedFinisher?: boolean;
     }>;
-  }>(`/api/content/gallery${qs}`, 3600);
+  }>(`/api/content/gallery${qs}`, 60);
   return json?.data ?? null;
 }

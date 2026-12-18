@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { isR2Configured, uploadBufferToR2 } from "./r2.service.js";
+import { deleteObjectFromR2, isR2Configured, uploadBufferToR2 } from "./r2.service.js";
+import { env } from "../config/env.js";
 import { logger } from "../utils/logger.js";
 
 const UPLOADS_ROOT = path.join(process.cwd(), "uploads");
@@ -255,4 +256,58 @@ export async function processAndStoreImage(
 
   // 2. Fallback: sharp-compressed local disk storage served via /uploads
   return saveBufferLocally(processed.buffer, cleanSubfolder, processed.ext, requestBaseUrl);
+}
+
+/**
+ * Best-effort cleanup of a stored image from Cloudflare R2 or local /uploads disk.
+ * Never throws so DB deletion succeeds even if the underlying object is already gone.
+ */
+export async function deleteStoredImage(imageUrl?: string | null): Promise<void> {
+  if (!imageUrl || typeof imageUrl !== "string") return;
+  const trimmed = imageUrl.trim();
+  if (!trimmed || trimmed.startsWith("/images/")) return;
+
+  // 1. Cloudflare R2 object cleanup
+  if (isR2Configured() && env.r2PublicUrl && trimmed.startsWith(`${env.r2PublicUrl}/`)) {
+    const key = trimmed.slice(env.r2PublicUrl.length + 1).split("?")[0];
+    if (key) {
+      try {
+        await deleteObjectFromR2(key);
+        logger.info(`[Storage] Deleted image from Cloudflare R2: ${key}`);
+      } catch (err) {
+        logger.warn("[Storage] Failed to delete image from Cloudflare R2", {
+          key,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    return;
+  }
+
+  // 2. Local /uploads disk cleanup (with strict path traversal guard)
+  const uploadsMarker = "/uploads/";
+  const markerIdx = trimmed.indexOf(uploadsMarker);
+  if (markerIdx !== -1) {
+    const relativePart = trimmed
+      .slice(markerIdx + uploadsMarker.length)
+      .split("?")[0]
+      .replace(/^\/+/, "");
+    if (!relativePart || relativePart.includes("..")) return;
+
+    const resolvedRoot = path.resolve(UPLOADS_ROOT);
+    const resolvedTarget = path.resolve(UPLOADS_ROOT, relativePart);
+    if (!resolvedTarget.startsWith(`${resolvedRoot}${path.sep}`)) return;
+
+    try {
+      if (fs.existsSync(resolvedTarget)) {
+        fs.unlinkSync(resolvedTarget);
+        logger.info(`[Storage] Deleted local image: ${resolvedTarget}`);
+      }
+    } catch (err) {
+      logger.warn("[Storage] Failed to delete local image", {
+        path: resolvedTarget,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
 }

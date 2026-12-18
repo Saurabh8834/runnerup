@@ -34,7 +34,7 @@ const publicNav = [
   { label: "Home", href: "/", icon: Calendar },
   { label: "Events", href: "/events", icon: Calendar },
   { label: "Leaderboard", href: "/leaderboard", icon: Trophy },
-  { label: "Medals", href: "/gallery", icon: Award },
+  { label: "Runners Hub", href: "/gallery", icon: Camera },
   { label: "About", href: "/about", icon: Sparkles },
 ] as const;
 
@@ -676,7 +676,7 @@ export function AppHeader() {
                       }`} />
                     </Link>
 
-                    {/* 4. Medals */}
+                    {/* 4. Gallery */}
                     <Link
                       href="/gallery"
                       onClick={(e) => handleMobileNavClick("/gallery", e)}
@@ -689,11 +689,11 @@ export function AppHeader() {
                       <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
                         isActive("/gallery") ? "bg-[#ff4b26]/30 text-[#ff4b26]" : "text-slate-400 group-hover:text-white"
                       }`}>
-                        <Award className="h-4 w-4" strokeWidth={2.2} />
+                        <Camera className="h-4 w-4" strokeWidth={2.2} />
                       </div>
-                      <span className="flex-1 font-black">Medals</span>
+                      <span className="flex-1 font-black">Runners Hub</span>
                       <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-mono font-bold text-slate-300">
-                        3D Cast
+                        Photos
                       </span>
                       <ChevronRight className={`h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 ${
                         isActive("/gallery") ? "text-[#ff4b26]" : "text-slate-500"

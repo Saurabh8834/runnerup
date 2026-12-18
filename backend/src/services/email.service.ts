@@ -800,3 +800,64 @@ export async function sendCertificateEmail(input: {
     return { sent: false, error: message };
   }
 }
+
+export async function sendGalleryApprovedEmail(input: {
+  to: string;
+  runnerName: string;
+  title: string;
+  eventLabel?: string | null;
+  galleryUrl?: string;
+}): Promise<EmailSendResult> {
+  const client = getResendClient();
+  if (!client) {
+    logger.warn("[email] RESEND_API_KEY is not set. Skipping gallery approval email", { to: input.to });
+    return { sent: false, error: "RESEND_API_KEY is not configured" };
+  }
+
+  const galleryUrl = input.galleryUrl || `${env.frontendUrl.replace(/\/+$/, "")}/gallery`;
+  const safeName = (input.runnerName || "Runner").replace(/[<>]/g, "");
+  const safeTitle = (input.title || "Your finisher photo").replace(/[<>]/g, "");
+  const safeEvent = (input.eventLabel || "").replace(/[<>]/g, "");
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #14242a; color: #fcf8f2; padding: 32px 20px;">
+      <div style="max-width: 520px; margin: 0 auto; background: #172c34; border: 1px solid rgba(144,174,173,0.3); border-radius: 20px; padding: 28px;">
+        <p style="margin: 0 0 8px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #e64833; font-weight: 800;">
+          RunnerUp · Runners Hub
+        </p>
+        <h1 style="margin: 0 0 12px; font-size: 24px; line-height: 1.2; color: #ffffff;">
+          Your photo is now live!
+        </h1>
+        <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #cbd5e1;">
+          Hi ${safeName}, great news — your submission <strong style="color:#fbe9d0;">"${safeTitle}"</strong>${safeEvent ? ` from ${safeEvent}` : ""} has been approved and is now featured on <strong style="color:#ffffff;">Runners Hub</strong>.
+        </p>
+        <a href="${galleryUrl}" style="display: inline-block; background: #e64833; color: #fbe9d0; text-decoration: none; padding: 12px 22px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;">
+          View On Runners Hub
+        </a>
+        <p style="margin: 22px 0 0; font-size: 12px; color: #90aead;">
+          Keep running, keep inspiring.<br/>Team RunnerUp India
+        </p>
+      </div>
+    </div>
+  `;
+
+  try {
+    const from = env.resendFromEmail;
+    const result = await client.emails.send({
+      from,
+      to: input.to,
+      replyTo: env.resendReplyToEmail,
+      subject: `Your Runners Hub photo is live: ${safeTitle}`,
+      html,
+    });
+    if (result.error) {
+      logger.error("[email] Gallery approval Resend error", result.error, { from, to: input.to });
+      return { sent: false, error: `${result.error.message} (from: ${from})` };
+    }
+    logger.info("[email] Gallery approval email sent", { emailId: result.data?.id, to: input.to });
+    return { sent: true, id: result.data?.id };
+  } catch (error) {
+    logger.error("[email] Failed to send gallery approval email", error, { to: input.to });
+    return { sent: false, error: error instanceof Error ? error.message : "Unknown email error" };
+  }
+}

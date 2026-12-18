@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   Award,
   Calendar,
+  Camera,
   CheckCircle2,
   Clock,
   Copy,
@@ -48,6 +49,7 @@ import { getVerifiedRunnerByBib } from "../../lib/official-runners-map";
 import { sendDownloadTelemetry } from "../../lib/track-download";
 import { optimizeCloudinaryUrl } from "../../lib/cloudinary";
 import { ResilientProofImage } from "../components/resilient-proof-image";
+import { MyGalleryPanel } from "./my-gallery-panel";
 
 type Registration = {
   id: string;
@@ -394,7 +396,21 @@ export function DashboardClient() {
   const dbUserRef = useRef<DbUser | null>(dbUser);
   dbUserRef.current = dbUser;
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"active" | "trophies" | "refer">("active");
+  const [activeTab, setActiveTab] = useState<"active" | "trophies" | "gallery" | "refer">("active");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const requestedTab = params.get("tab");
+    if (
+      requestedTab === "gallery" ||
+      requestedTab === "trophies" ||
+      requestedTab === "refer" ||
+      requestedTab === "active"
+    ) {
+      setActiveTab(requestedTab);
+    }
+  }, []);
 
   // Proof upload modal/drawer state
   const [proofRegId, setProofRegId] = useState<string | null>(null);
@@ -1125,6 +1141,21 @@ export function DashboardClient() {
               <span>
                 <span className="sm:hidden">Trophies</span>
                 <span className="hidden sm:inline">Trophy Cabinet</span> ({trophyRegistrations.length})
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab("gallery")}
+              className={`flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl sm:rounded-full px-3.5 sm:px-5 py-2.5 text-xs font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === "gallery"
+                  ? "bg-gradient-to-r from-[#e64833]/40 via-[#874f41]/35 to-[#244855]/30 border border-[#e64833]/80 text-[#fbe9d0] shadow-[0_0_18px_rgba(230,72,51,0.35),inset_0_1px_1px_rgba(255,255,255,0.3)] backdrop-blur-xl"
+                  : "text-slate-300 hover:text-white hover:bg-white/[0.06]"
+              }`}
+            >
+              <Camera className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#e64833]" />
+              <span>
+                <span className="sm:hidden">Photos</span>
+                <span className="hidden sm:inline">My Photos</span>
               </span>
             </button>
 
@@ -2093,6 +2124,16 @@ export function DashboardClient() {
           )}
 
           {/* ── TAB 3: REFER & EARN REWARDS (MOBILE OPTIMIZED) ── */}
+          {activeTab === "gallery" && (
+            <MyGalleryPanel
+              defaultRegistrationId={
+                (dbUser?.registrations ?? []).find((r) => isEligible(r))?.id ??
+                dbUser?.registrations?.[0]?.id ??
+                null
+              }
+            />
+          )}
+
           {activeTab === "refer" && (
             <div className="rounded-3xl sm:rounded-[28px] border border-[#90aead]/35 bg-gradient-to-b from-[#244855]/30 via-[#172c34]/60 to-[#14242a] p-4.5 sm:p-10 backdrop-blur-3xl shadow-[inset_0_1px_1px_rgba(144,174,173,0.3),0_25px_60px_rgba(0,0,0,0.7)] max-w-3xl">
               <div>
@@ -2281,6 +2322,17 @@ export function DashboardClient() {
 
             {/* Primary Dismiss Button */}
             <div className="mt-6 flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setProofSuccessModal(null);
+                  setActiveTab("gallery");
+                }}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 py-3 text-xs font-black uppercase tracking-wider text-emerald-300 hover:bg-emerald-500/25 transition cursor-pointer"
+              >
+                <Camera className="h-4 w-4" />
+                Share a Medal / Run Photo
+              </button>
               <button
                 onClick={() => setProofSuccessModal(null)}
                 className="neon-btn-blue w-full justify-center rounded-full py-3 text-xs font-black uppercase tracking-wider text-[#fbe9d0] shadow-xl cursor-pointer"

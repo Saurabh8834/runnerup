@@ -6,7 +6,8 @@ import { authHeaders, getApiUrl } from "../../../lib/api";
 import { adminFetch, getFastAdminToken } from "../../../lib/admin-api";
 import { AdminEmpty, AdminPageHeader, AdminPanel } from "../ui";
 import { validateMediaForm, validateReviewForm } from "../../../lib/validation";
-import { Check, X, Loader2, Clock, Image as ImageIcon } from "lucide-react";
+import { Check, X, Loader2, Image as ImageIcon, ShieldCheck, ZoomIn, Trash2 } from "lucide-react";
+import { GALLERY_UPLOAD_CATEGORIES } from "../../../lib/gallery-upload";
 
 type MediaRow = {
   id: string;
@@ -18,11 +19,27 @@ type MediaRow = {
   dateLabel: string | null;
   meta: string | null;
   submittedBy: string | null;
+  userId?: string | null;
+  status?: "PENDING" | "APPROVED" | "REJECTED";
+  reviewNote?: string | null;
+  isVerifiedFinisher?: boolean;
+  consentGranted?: boolean;
+  user?: { name: string | null; email: string | null } | null;
   sortOrder: number;
   published: boolean;
   showInGallery: boolean;
   showOnHomeMoments: boolean;
 };
+
+function resolveMediaStatus(item: MediaRow): "PENDING" | "APPROVED" | "REJECTED" {
+  if (item.status === "PENDING" || item.status === "APPROVED" || item.status === "REJECTED") {
+    return item.status;
+  }
+  if (item.published) return "APPROVED";
+  if (item.submittedBy && item.meta) return "REJECTED";
+  if (item.submittedBy) return "PENDING";
+  return "APPROVED";
+}
 
 type TestimonialRow = {
   id: string;
@@ -73,6 +90,9 @@ export default function AdminContentPage() {
   const [reviewForm, setReviewForm] = useState(emptyTestimonial);
   const [busy, setBusy] = useState(false);
   const [rejectNote, setRejectNote] = useState<Record<string, string>>({});
+  const [categoryOverride, setCategoryOverride] = useState<Record<string, string>>({});
+  const [submissionFilter, setSubmissionFilter] = useState<"PENDING" | "APPROVED" | "REJECTED" | "ALL">("PENDING");
+  const [previewItem, setPreviewItem] = useState<MediaRow | null>(null);
   const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -207,15 +227,17 @@ export default function AdminContentPage() {
     setError(null);
     try {
       const token = await getFastAdminToken(getToken, isSignedIn);
+      const selectedCategory = categoryOverride[id];
       await adminFetch(`/api/admin/content/media/${id}/review`, token, {
         method: "POST",
         body: JSON.stringify({
           approved,
           note: approved ? null : (rejectNote[id] || null),
+          ...(selectedCategory ? { category: selectedCategory } : {}),
         }),
       });
       setRejectNote((f) => ({ ...f, [id]: "" }));
-      setInfo(approved ? "Photo approved and now visible in gallery." : "Photo rejected.");
+      setInfo(approved ? "Photo approved and live in gallery (cache cleared + runner emailed if available)." : "Photo rejected.");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Review failed");
@@ -255,9 +277,9 @@ export default function AdminContentPage() {
           type="button"
         >
           Submissions
-          {media.filter((m) => m.submittedBy && !m.published && !m.meta).length > 0 ? (
+          {media.filter((m) => (m.submittedBy || m.userId) && resolveMediaStatus(m) === "PENDING").length > 0 ? (
             <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--sage) px-1.5 text-[0.6rem] font-bold text-white">
-              {media.filter((m) => m.submittedBy && !m.published && !m.meta).length}
+              {media.filter((m) => (m.submittedBy || m.userId) && resolveMediaStatus(m) === "PENDING").length}
             </span>
           ) : null}
         </button>
@@ -285,80 +307,237 @@ export default function AdminContentPage() {
       {info ? <p className="admin-success">{info}</p> : null}
 
       {tab === "submissions" ? (
-        <>
-          <AdminPanel
-            title="Gallery submissions"
-            subtitle="Public photo submissions waiting for review"
-          >
-            {media.filter((m) => m.submittedBy).length === 0 ? (
-              <AdminEmpty>No public submissions yet.</AdminEmpty>
-            ) : (
-              <div className="space-y-3">
-                {media.filter((m) => m.submittedBy).map((item) => {
-                  const isPending = !item.published && !item.meta;
-                  const isRejected = !item.published && item.meta;
-                  const isApproved = item.published;
-                  return (
-                    <div key={item.id} className="flex flex-col gap-3 rounded-xl border border-(--line) bg-(--panel) p-4 sm:flex-row sm:items-start">
-                      <div className="h-20 w-full shrink-0 overflow-hidden rounded-lg bg-(--panel-soft) sm:h-24 sm:w-28">
-                        {item.imageUrl.startsWith("http") || item.imageUrl.startsWith("/images/") ? (
-                          <img alt={item.title} src={item.imageUrl} className="h-full w-full object-cover" />
-                        ) : (
-                          <div className="flex h-full items-center justify-center text-(--muted-soft)">
-                            <ImageIcon className="h-6 w-6" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <p className="text-sm font-bold text-(--foreground)">{item.title}</p>
-                            <p className="mt-0.5 text-xs text-(--muted)">by {item.submittedBy}</p>
-                          </div>
-                          <span className={`shrink-0 text-[0.65rem] ${isApproved ? "badge badge-sage" : isRejected ? "badge badge-danger" : "badge badge-warn"}`}>
-                            {isApproved ? "Approved" : isRejected ? "Rejected" : "Pending"}
-                          </span>
-                        </div>
-                        {isPending ? (
-                          <div className="mt-3 flex flex-wrap items-center gap-2">
-                            <button
-                              className="btn btn-primary h-8 px-3 text-xs cursor-pointer"
-                              disabled={reviewBusyId === item.id}
-                              onClick={() => void reviewSubmission(item.id, true)}
-                              type="button"
-                            >
-                              {reviewBusyId === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
-                              Approve
-                            </button>
-                            <div className="flex flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
-                              <input
-                                className="input h-8 min-w-[160px] flex-1 text-xs"
-                                onChange={(e) => setRejectNote((f) => ({ ...f, [item.id]: e.target.value }))}
-                                placeholder="Rejection reason (optional)"
-                                value={rejectNote[item.id] ?? ""}
+        (() => {
+          const allSubs = media.filter((m) => m.submittedBy || m.userId);
+          const counts = {
+            PENDING: allSubs.filter((m) => resolveMediaStatus(m) === "PENDING").length,
+            APPROVED: allSubs.filter((m) => resolveMediaStatus(m) === "APPROVED").length,
+            REJECTED: allSubs.filter((m) => resolveMediaStatus(m) === "REJECTED").length,
+            ALL: allSubs.length,
+          };
+          const filteredSubs =
+            submissionFilter === "ALL"
+              ? allSubs
+              : allSubs.filter((m) => resolveMediaStatus(m) === submissionFilter);
+
+          return (
+            <AdminPanel
+              title="Runner gallery submissions"
+              subtitle="Inspect, categorize, and approve verified finisher photos for the public gallery"
+            >
+              <div className="mb-4 flex flex-wrap gap-2">
+                {(["PENDING", "APPROVED", "REJECTED", "ALL"] as const).map((statusKey) => (
+                  <button
+                    key={statusKey}
+                    type="button"
+                    onClick={() => setSubmissionFilter(statusKey)}
+                    className={`btn h-8 px-3 text-xs cursor-pointer ${
+                      submissionFilter === statusKey ? "btn-primary" : "btn-secondary"
+                    }`}
+                  >
+                    {statusKey === "ALL"
+                      ? "All"
+                      : statusKey === "PENDING"
+                        ? "Pending"
+                        : statusKey === "APPROVED"
+                          ? "Approved"
+                          : "Rejected"}{" "}
+                    ({counts[statusKey]})
+                  </button>
+                ))}
+              </div>
+
+              {filteredSubs.length === 0 ? (
+                <AdminEmpty>
+                  {submissionFilter === "PENDING"
+                    ? "No pending runner submissions. All caught up!"
+                    : "No submissions match this filter."}
+                </AdminEmpty>
+              ) : (
+                <div className="space-y-3">
+                  {filteredSubs.map((item) => {
+                    const status = resolveMediaStatus(item);
+                    const isPending = status === "PENDING";
+                    const isRejected = status === "REJECTED";
+                    const isApproved = status === "APPROVED";
+                    const noteText = item.reviewNote ?? (isRejected ? item.meta : null);
+                    const canRenderImg =
+                      item.imageUrl.startsWith("http") ||
+                      item.imageUrl.startsWith("/images/") ||
+                      item.imageUrl.startsWith("/uploads/");
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex flex-col gap-3 rounded-xl border border-(--line) bg-(--panel) p-4 sm:flex-row sm:items-start"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => canRenderImg && setPreviewItem(item)}
+                          className="group relative h-28 w-full shrink-0 overflow-hidden rounded-lg bg-(--panel-soft) sm:h-28 sm:w-36 cursor-pointer"
+                          title="Click to inspect full photo"
+                        >
+                          {canRenderImg ? (
+                            <>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                alt={item.title}
+                                src={item.imageUrl}
+                                className="h-full w-full object-cover transition group-hover:scale-105"
                               />
+                              <span className="absolute right-1.5 bottom-1.5 rounded-full bg-black/65 p-1 text-white opacity-80 group-hover:opacity-100">
+                                <ZoomIn className="h-3.5 w-3.5" />
+                              </span>
+                            </>
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-(--muted-soft)">
+                              <ImageIcon className="h-6 w-6" />
+                            </div>
+                          )}
+                        </button>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-bold text-(--foreground)">{item.title}</p>
+                                {item.isVerifiedFinisher ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[0.65rem] font-bold text-emerald-600 dark:text-emerald-300">
+                                    <ShieldCheck className="h-3 w-3" /> Verified Finisher
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="mt-0.5 text-xs text-(--muted)">
+                                by {item.submittedBy || item.user?.name || "Runner"}
+                                {item.user?.email ? ` (${item.user.email})` : ""}
+                              </p>
+                              <p className="mt-1 text-xs text-(--muted-soft)">
+                                {[item.category, item.eventLabel, item.location, item.dateLabel]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 text-[0.65rem] ${
+                                isApproved ? "badge badge-sage" : isRejected ? "badge badge-danger" : "badge badge-warn"
+                              }`}
+                            >
+                              {isApproved ? "Approved" : isRejected ? "Rejected" : "Pending"}
+                            </span>
+                          </div>
+
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <select
+                              className="input h-8 w-auto text-xs"
+                              value={categoryOverride[item.id] ?? item.category}
+                              onChange={(e) =>
+                                setCategoryOverride((prev) => ({
+                                  ...prev,
+                                  [item.id]: e.target.value,
+                                }))
+                              }
+                            >
+                              {GALLERY_UPLOAD_CATEGORIES.map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {cat}
+                                </option>
+                              ))}
+                            </select>
+
+                            {isPending || isRejected ? (
                               <button
-                                className="btn btn-secondary h-8 px-3 text-xs cursor-pointer"
+                                className="btn btn-primary h-8 px-3 text-xs cursor-pointer"
                                 disabled={reviewBusyId === item.id}
-                                onClick={() => void reviewSubmission(item.id, false)}
+                                onClick={() => void reviewSubmission(item.id, true)}
                                 type="button"
                               >
-                                {reviewBusyId === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
-                                Reject
+                                {reviewBusyId === item.id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <Check className="h-3 w-3" />
+                                )}
+                                {isRejected ? "Re-approve" : "Approve"}
                               </button>
-                            </div>
+                            ) : null}
+
+                            {isPending || isApproved ? (
+                              <div className="flex flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
+                                <input
+                                  className="input h-8 min-w-[160px] flex-1 text-xs"
+                                  onChange={(e) =>
+                                    setRejectNote((f) => ({ ...f, [item.id]: e.target.value }))
+                                  }
+                                  placeholder="Rejection reason (optional)"
+                                  value={rejectNote[item.id] ?? ""}
+                                />
+                                <button
+                                  className="btn btn-ghost h-8 px-2.5 text-[0.68rem] whitespace-nowrap cursor-pointer"
+                                  onClick={() =>
+                                    setRejectNote((f) => ({
+                                      ...f,
+                                      [item.id]:
+                                        "Activity proof screenshot detected — please upload a real running or medal photo on Runners Hub (submit proofs in My Registered Events).",
+                                    }))
+                                  }
+                                  title="Fill reason for activity proof screenshots"
+                                  type="button"
+                                >
+                                  Activity proof?
+                                </button>
+                                <button
+                                  className="btn btn-secondary h-8 px-3 text-xs cursor-pointer"
+                                  disabled={reviewBusyId === item.id}
+                                  onClick={() => void reviewSubmission(item.id, false)}
+                                  type="button"
+                                >
+                                  {reviewBusyId === item.id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <X className="h-3 w-3" />
+                                  )}
+                                  Reject
+                                </button>
+                              </div>
+                            ) : null}
+
+                            {isApproved ? (
+                              <button
+                                className="btn btn-ghost h-8 px-2.5 text-xs cursor-pointer"
+                                disabled={busy}
+                                onClick={() =>
+                                  void patchMedia(item.id, {
+                                    showOnHomeMoments: !item.showOnHomeMoments,
+                                  })
+                                }
+                                type="button"
+                              >
+                                Home: {item.showOnHomeMoments ? "On" : "Off"}
+                              </button>
+                            ) : null}
+
+                            <button
+                              className="btn btn-ghost h-8 px-2 text-xs text-(--danger) cursor-pointer"
+                              disabled={busy}
+                              onClick={() => void removeMedia(item.id)}
+                              title="Delete submission & file"
+                              type="button"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           </div>
-                        ) : isRejected && item.meta ? (
-                          <p className="mt-2 text-xs text-(--danger)">Note: {item.meta}</p>
-                        ) : null}
+
+                          {isRejected && noteText ? (
+                            <p className="mt-2 text-xs text-(--danger)">Note: {noteText}</p>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </AdminPanel>
-        </>
+                    );
+                  })}
+                </div>
+              )}
+            </AdminPanel>
+          );
+        })()
       ) : tab === "media" ? (
         <>
           <AdminPanel title="Add photo" subtitle="Upload from device or paste a URL">
@@ -722,6 +901,45 @@ export default function AdminContentPage() {
           </div>
         </>
       )}
+
+      {previewItem ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={() => setPreviewItem(null)}
+          role="dialog"
+          aria-modal
+        >
+          <div
+            className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-slate-950 p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-white">{previewItem.title}</p>
+                <p className="truncate text-xs text-slate-400">
+                  {[previewItem.submittedBy, previewItem.category, previewItem.eventLabel, previewItem.location]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewItem(null)}
+                className="rounded-full bg-white/10 p-1.5 text-white hover:bg-white/20 cursor-pointer"
+                aria-label="Close preview"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewItem.imageUrl}
+              alt={previewItem.title}
+              className="max-h-[75vh] w-full rounded-xl bg-black object-contain"
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

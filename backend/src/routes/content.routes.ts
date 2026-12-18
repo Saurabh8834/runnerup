@@ -9,8 +9,10 @@ import {
   adminReviewMediaSubmission,
   adminUpdateMedia,
   adminUpdateTestimonial,
+  deleteMyGallerySubmission,
   getGalleryContent,
   getHomeContent,
+  getMyGallerySubmissions,
   submitGalleryPhoto,
 } from "../controllers/content.controller.js";
 import { requireAdmin, requireClerkAuth } from "../middleware/clerk-auth.js";
@@ -20,7 +22,9 @@ export const contentRouter = Router();
 
 contentRouter.get("/home", asyncHandler(getHomeContent));
 contentRouter.get("/gallery", asyncHandler(getGalleryContent));
-contentRouter.post("/gallery/submit", asyncHandler(submitGalleryPhoto));
+contentRouter.get("/gallery/mine", requireClerkAuth, asyncHandler(getMyGallerySubmissions));
+contentRouter.post("/gallery/submit", requireClerkAuth, asyncHandler(submitGalleryPhoto));
+contentRouter.delete("/gallery/:id", requireClerkAuth, asyncHandler(deleteMyGallerySubmission));
 
 export const adminContentRouter = Router();
 

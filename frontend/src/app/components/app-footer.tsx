@@ -207,7 +207,7 @@ export function AppFooter() {
             <FooterCol title="Races & Events" links={[
               ["What is a Virtual Run?", "/what-is-virtual-run"],
               ["Upcoming Challenges", "/events"],
-              ["Runner Photo Wall", "/gallery"],
+              ["Runners Hub", "/gallery"],
               ["National Leaderboard", "/leaderboard"],
             ]} />
 
@@ -228,7 +228,7 @@ export function AppFooter() {
             <FooterCol title="Help & Support" links={[
               ["Support Desk", "mailto:runnerupofficials@gmail.com"],
               ["WhatsApp Chat Support", "https://wa.me/918287831071"],
-              ["Official Gallery", "/gallery"],
+              ["Runners Hub", "/gallery"],
               ["Unsubscribe Alerts", "/unsubscribe"],
             ]} />
 

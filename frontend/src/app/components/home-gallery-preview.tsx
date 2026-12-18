@@ -109,7 +109,7 @@ export function HomeGalleryPreview({
               className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 text-xs font-black uppercase tracking-wider text-white shadow-md transition-all hover:bg-[#ff4b26] hover:border-[#ff4b26] hover:shadow-[0_0_20px_rgba(255,75,38,0.4)]"
               href="/gallery"
             >
-              <span>Explore Community Gallery</span>
+              <span>Explore Runners Hub</span>
               <ArrowUpRight
                 aria-hidden="true"
                 className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"

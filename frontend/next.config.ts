@@ -131,11 +131,20 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/(about|what-is-virtual-run|refer|gallery)",
+        source: "/(about|what-is-virtual-run|refer)",
         headers: [
           {
             key: "Cache-Control",
             value: "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/gallery",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
           },
         ],
       },
