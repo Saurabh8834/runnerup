@@ -290,7 +290,7 @@ export const fetchOpenEvents = cache(async function fetchOpenEvents(options?: {
             startsAt: farmersDayEvent.startsAt!,
             endsAt: farmersDayEvent.endsAt!,
             distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
-            priceInPaise: 59900,
+            priceInPaise: 49900,
             couponCode: "FARMERS50",
             paymentRequired: true,
             medalIncluded: true,

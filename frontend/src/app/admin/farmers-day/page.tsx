@@ -160,7 +160,7 @@ export default function AdminFarmersDayPage() {
       <AdminPageHeader
         kicker="Dedicated Challenge Hub"
         title="🌾 Farmers Day Virtual Challenge 2026"
-        description="Isolated operations workspace · Challenge Window: 23–30 December 2026 · Proof Closes: 1 Jan 2027 · Entry ₹599"
+        description="Isolated operations workspace · Challenge Window: 23–30 December 2026 · Proof Closes: 1 Jan 2027 · Entry ₹499"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <a
