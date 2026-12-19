@@ -51,7 +51,8 @@ export const farmersDayEvent: PublicEvent = {
   slug: "farmers-day-virtual-challenge-2026",
   date: "23–30 December 2026",
   distance: "1.5 km / 3 km / 5 km / 10 km / 21 km",
-  price: "Rs. 499",
+  price: "Rs. 599",
+  couponCode: "FARMERS50",
   description:
     "Honor India's farmers with every step. Run, walk, or cycle anywhere across India between 23–30 December during National Farmers Day week, celebrate the hands that feed us, and earn your limited-edition 3D sculpted Farmers Day Finisher Medal.",
   highlight: "National Farmers Day Challenge · 23–30 Dec · Respect the Hands That Feed Us",

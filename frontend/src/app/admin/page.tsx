@@ -398,7 +398,7 @@ export default function AdminOverviewPage() {
                   <span className="shrink-0">🌾</span>
                   <span>Farmers Day Virtual Challenge 2026</span>
                 </h3>
-                <p className="text-xs text-(--muted) mt-1">Kisan Diwas · Medal + Keychain + Magnet · ₹499</p>
+                <p className="text-xs text-(--muted) mt-1">Kisan Diwas · Medal + Keychain + Magnet · ₹599</p>
               </div>
 
               <div>

@@ -98,8 +98,9 @@ const fallbackEvents: RegisterEventOption[] = [
         {
           label: "Farmers Day Virtual Challenge 2026",
           value: "farmers-day-virtual-challenge-2026",
-          amount: "₹499",
-          priceInPaise: 49900,
+          amount: "₹599",
+          priceInPaise: 59900,
+          couponCode: "FARMERS50",
           distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
           activityTypes: ["running", "cycling", "walking"],
         },
@@ -669,6 +670,16 @@ function PaymentRegistrationFormInner() {
       setCouponError("This coupon code has expired.");
       setCouponLoading(false);
       return;
+    }
+
+    // Farmers Day exclusive coupon restriction
+    if (raw === "FARMERS50") {
+      if (!isFarmersDay) {
+        setAppliedCoupon(null);
+        setCouponError("Coupon FARMERS50 is valid exclusively for the Farmers Day Virtual Challenge 2026.");
+        setCouponLoading(false);
+        return;
+      }
     }
 
     // Kinetic Run exclusive coupon restriction

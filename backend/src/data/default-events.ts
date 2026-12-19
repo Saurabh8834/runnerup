@@ -22,6 +22,7 @@ export type DefaultEvent = {
   cities?: number;
   resultNote?: string;
   activityTypes?: string[];
+  couponCode?: string;
 };
 
 export const defaultEvents: DefaultEvent[] = [
@@ -34,7 +35,8 @@ export const defaultEvents: DefaultEvent[] = [
     endsAt: new Date("2026-12-30T23:59:59.000Z"),
     proofClosesAt: new Date("2027-01-01T23:59:59.000Z"),
     distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
-    priceInPaise: 49900, // ₹499
+    priceInPaise: 59900, // ₹599
+    couponCode: "FARMERS50",
     status: "OPEN",
     city: "Virtual (All India)",
     featured: true,

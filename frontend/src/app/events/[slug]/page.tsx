@@ -319,7 +319,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                         <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">🏅 3D Metal Medal</span>
                         <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">🔑 Keychain &amp; Magnet</span>
                         <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">🚚 Free Pan-India Delivery</span>
-                        <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-emerald-300">₹499 Only</span>
+                        <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-emerald-300">₹599 Only</span>
                       </div>
 
                       <div className="mt-2 flex flex-wrap items-center justify-center md:justify-start gap-3">
@@ -334,7 +334,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                           href={`/register?event=${encodeURIComponent(farmersDayEvent.slug)}`}
                           className="inline-flex items-center justify-center gap-2 rounded-full border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-black text-sm px-6 py-3.5 transition-all"
                         >
-                          <span>Register Now · ₹499</span>
+                          <span>Register Now · ₹599</span>
                           <ArrowRight className="h-4 w-4" />
                         </Link>
                       </div>

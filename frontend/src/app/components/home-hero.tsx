@@ -348,7 +348,7 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                   <div className="mt-3.5 space-y-1 h-12 flex flex-col justify-center">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="text-sm font-black text-white truncate">{farmersTitle}</h4>
-                      <span className="text-xs font-black text-amber-400 shrink-0">₹499</span>
+                      <span className="text-xs font-black text-amber-400 shrink-0">₹599</span>
                     </div>
                     <div className="flex items-center justify-between text-xs text-slate-400">
                       <span className="truncate">{farmersDistances}</span>

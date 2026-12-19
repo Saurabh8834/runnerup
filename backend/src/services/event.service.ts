@@ -53,7 +53,15 @@ export async function ensureDefaultEvents() {
   for (const event of defaultEvents) {
     const existing = await prisma.event.findUnique({
       where: { slug: event.slug },
-      select: { id: true, endsAt: true, proofClosesAt: true, highlight: true, status: true },
+      select: {
+        id: true,
+        endsAt: true,
+        proofClosesAt: true,
+        highlight: true,
+        status: true,
+        priceInPaise: true,
+        couponCode: true,
+      },
     });
     if (!existing) {
       await prisma.event.create({
@@ -80,8 +88,37 @@ export async function ensureDefaultEvents() {
           status: event.status,
         },
       });
+    } else if (
+      event.slug === "farmers-day-virtual-challenge-2026" &&
+      (existing.priceInPaise !== event.priceInPaise ||
+        existing.couponCode !== (event.couponCode ?? null))
+    ) {
+      await prisma.event.update({
+        where: { id: existing.id },
+        data: {
+          priceInPaise: event.priceInPaise,
+          couponCode: event.couponCode ?? null,
+        },
+      });
     }
   }
+
+  // Ensure FARMERS50 coupon exists in DB (₹50 off for Farmers Day Virtual Challenge 2026)
+  await prisma.coupon.upsert({
+    where: { code: "FARMERS50" },
+    create: {
+      code: "FARMERS50",
+      discountPaise: 5000,
+      active: true,
+      maxRedemptions: null,
+      expiresAt: null,
+    },
+    update: {
+      discountPaise: 5000,
+      active: true,
+    },
+  });
+
   eventsEnsured = true;
 }
 

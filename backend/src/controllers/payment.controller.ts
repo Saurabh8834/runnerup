@@ -43,6 +43,22 @@ export async function resolveCouponDiscount(
     return { valid: false, code, discountPaise: 0, message: "Please enter a coupon code" };
   }
 
+  // Event-specific restriction: FARMERS50 valid exclusively for Farmers Day Virtual Challenge 2026
+  if (code === "FARMERS50") {
+    const isFarmers =
+      Boolean(event.slug && event.slug.toLowerCase().includes("farmer")) ||
+      Boolean(event.title && event.title.toLowerCase().includes("farmer"));
+
+    if (!isFarmers) {
+      return {
+        valid: false,
+        code,
+        discountPaise: 0,
+        message: "Coupon FARMERS50 is valid exclusively for the Farmers Day Virtual Challenge 2026.",
+      };
+    }
+  }
+
   // Event-specific restriction: KINETIC100, KINETIC50, AKASH50 & SIDDH50 valid exclusively for Kinetic Run Challenge
   if (code === "KINETIC100" || code === "KINETIC50" || code === "AKASH50" || code === "SIDDH50") {
     const isKinetic =
