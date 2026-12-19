@@ -12,7 +12,7 @@ import { HomeReviews } from "./components/home-reviews";
 import { HomeRewards } from "./components/home-rewards";
 import { HomeSectionHeader } from "./components/home-section-header";
 import { HomeSteps } from "./components/home-steps";
-import { fetchOpenEvents, fetchHomeContent } from "../lib/events-api";
+import { fetchOpenEvents, fetchHomeContent, fetchSiteStats } from "../lib/events-api";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://runnerup.in";
 
@@ -72,9 +72,10 @@ export const metadata: Metadata = {
 export const revalidate = 60; // Edge cached via Stale-While-Revalidate (60s) for rocket-fast <40ms TTFB
 
 export default async function Home() {
-  const [serverEvents, serverHome] = await Promise.all([
+  const [serverEvents, serverHome, serverStats] = await Promise.all([
     fetchOpenEvents({ homeFeaturedFirst: true, limit: 3 }).catch(() => undefined),
     fetchHomeContent().catch(() => undefined),
+    fetchSiteStats().catch(() => undefined),
   ]);
 
   return (
@@ -86,7 +87,7 @@ export default async function Home() {
         <HomeHero featuredEvent={serverEvents?.[0]} />
 
         {/* 2. Athletic Performance Stats Ticker Bar */}
-        <HomeStatsTicker />
+        <HomeStatsTicker stats={serverStats} />
 
         {/* 3. 3 Simple Steps */}
         <HomeSteps />

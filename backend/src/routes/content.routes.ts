@@ -13,6 +13,7 @@ import {
   getGalleryContent,
   getHomeContent,
   getMyGallerySubmissions,
+  getSiteStats,
   submitGalleryPhoto,
 } from "../controllers/content.controller.js";
 import { requireAdmin, requireClerkAuth } from "../middleware/clerk-auth.js";
@@ -21,6 +22,7 @@ import { asyncHandler } from "../utils/async-handler.js";
 export const contentRouter = Router();
 
 contentRouter.get("/home", asyncHandler(getHomeContent));
+contentRouter.get("/stats", asyncHandler(getSiteStats));
 contentRouter.get("/gallery", asyncHandler(getGalleryContent));
 contentRouter.get("/gallery/mine", requireClerkAuth, asyncHandler(getMyGallerySubmissions));
 contentRouter.post("/gallery/submit", requireClerkAuth, asyncHandler(submitGalleryPhoto));

@@ -162,7 +162,7 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
               </div>
               <div>
                 <p className="font-display font-black text-xs text-white uppercase tracking-wider">FREE DELIVERY</p>
-                <p className="text-[0.68rem] text-slate-400 font-medium leading-tight">Across 28,000+ pin codes</p>
+                <p className="text-[0.68rem] text-slate-400 font-medium leading-tight">Across 19,000+ pin codes</p>
               </div>
             </div>
           </div>

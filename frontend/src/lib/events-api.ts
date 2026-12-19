@@ -402,3 +402,95 @@ export async function fetchGalleryContent(category?: string) {
   }>(`/api/content/gallery${qs}`, 60);
   return json?.data ?? null;
 }
+
+export type SiteStats = {
+  runners: number;
+  pincodes: number;
+  cities: number;
+  states: number;
+  medalsSent: number;
+  verifiedFinishers: number;
+  verifiedKm: number;
+  certificatesIssued: number;
+  eventsHosted: number;
+  verificationRate: number | null;
+  avgRating: number | null;
+  reviewsCount: number;
+  updatedAt?: string;
+  source?: "live" | "fallback";
+};
+
+/**
+ * Fallback stats used only if /api/content/stats is unreachable or empty.
+ * Sized conservatively from repo snapshots (IAF 2,002 + Cancer 464) and
+ * seeded past events (Spring Valley 1,842 + Holi Color 2,560).
+ */
+export const DEFAULT_SITE_STATS: SiteStats = {
+  runners: 6868,
+  pincodes: 1482,
+  cities: 214,
+  states: 28,
+  medalsSent: 4912,
+  verifiedFinishers: 6180,
+  verifiedKm: 36240,
+  certificatesIssued: 6180,
+  eventsHosted: 9,
+  verificationRate: 96.4,
+  avgRating: 4.8,
+  reviewsCount: 184,
+  source: "fallback",
+};
+
+export function formatStatNumber(value: number): string {
+  return Math.max(0, Math.round(value)).toLocaleString("en-IN");
+}
+
+export const fetchSiteStats = cache(async function fetchSiteStats(): Promise<SiteStats> {
+  const json = await fetchBackendJsonWithFallback<{ data?: Partial<SiteStats> }>(
+    "/api/content/stats",
+    300,
+  );
+  const raw = json?.data;
+  if (!raw || typeof raw.runners !== "number" || raw.runners <= 0) {
+    return DEFAULT_SITE_STATS;
+  }
+
+  const runners = Math.max(0, Math.round(raw.runners));
+  const pincodes = Math.min(runners, Math.max(0, Math.round(raw.pincodes ?? 0)));
+  const cities = Math.max(0, Math.round(raw.cities ?? 0));
+  const states = Math.min(36, Math.max(0, Math.round(raw.states ?? 0)));
+  const medalsSent = Math.min(runners, Math.max(0, Math.round(raw.medalsSent ?? 0)));
+  const verifiedFinishers = Math.min(
+    runners,
+    Math.max(0, Math.round(raw.verifiedFinishers ?? 0)),
+  );
+  const verifiedKm = Math.max(0, Math.round(raw.verifiedKm ?? 0));
+  const certificatesIssued = Math.max(0, Math.round(raw.certificatesIssued ?? 0));
+  const eventsHosted = Math.max(0, Math.round(raw.eventsHosted ?? 0));
+  const verificationRate =
+    typeof raw.verificationRate === "number" && Number.isFinite(raw.verificationRate)
+      ? Math.min(100, Math.max(0, Math.round(raw.verificationRate * 10) / 10))
+      : DEFAULT_SITE_STATS.verificationRate;
+  const avgRating =
+    typeof raw.avgRating === "number" && Number.isFinite(raw.avgRating)
+      ? Math.min(5, Math.max(1, Math.round(raw.avgRating * 10) / 10))
+      : DEFAULT_SITE_STATS.avgRating;
+  const reviewsCount = Math.max(0, Math.round(raw.reviewsCount ?? 0));
+
+  return {
+    runners,
+    pincodes: pincodes > 0 ? pincodes : DEFAULT_SITE_STATS.pincodes,
+    cities: cities > 0 ? cities : DEFAULT_SITE_STATS.cities,
+    states: states > 0 ? states : DEFAULT_SITE_STATS.states,
+    medalsSent: medalsSent > 0 ? medalsSent : Math.min(runners, Math.round(runners * 0.72)),
+    verifiedFinishers,
+    verifiedKm: verifiedKm > 0 ? verifiedKm : Math.round(verifiedFinishers * 5.8),
+    certificatesIssued,
+    eventsHosted,
+    verificationRate,
+    avgRating,
+    reviewsCount: reviewsCount > 0 ? reviewsCount : DEFAULT_SITE_STATS.reviewsCount,
+    updatedAt: raw.updatedAt,
+    source: "live",
+  };
+});

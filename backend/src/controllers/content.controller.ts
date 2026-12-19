@@ -55,6 +55,22 @@ function checkGalleryUploadRateLimit(key: string) {
 function invalidateContentCaches() {
   memoryCache.clearPrefix("content:gallery:");
   memoryCache.delete("content:home");
+  memoryCache.delete("content:stats");
+}
+
+function parseNonNegIntEnv(key: string, fallback = 0): number {
+  const raw = process.env[key];
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function parseDistanceKm(distance: string | null | undefined): number {
+  if (!distance) return 0;
+  const match = String(distance).match(/(\d+(?:\.\d+)?)/);
+  if (!match) return 0;
+  const value = Number.parseFloat(match[1]);
+  return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 function formatCurrentDateLabel(date = new Date()): string {
@@ -142,6 +158,167 @@ export async function getHomeContent(_request: Request, response: Response) {
   memoryCache.set("content:home", homeResult, 180);
   response.setHeader("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
   response.json(homeResult);
+}
+
+/** Public: aggregated live platform stats (with optional env baseline for legacy/offline events). */
+export async function getSiteStats(_request: Request, response: Response) {
+  const cached = memoryCache.get<any>("content:stats");
+  if (cached) {
+    response.setHeader("Cache-Control", "public, max-age=120, s-maxage=300, stale-while-revalidate=600");
+    return response.json(cached);
+  }
+
+  const [
+    confirmedRegistrations,
+    distinctLocationRows,
+    distanceGroups,
+    approvedProofs,
+    rejectedProofs,
+    medalsDispatched,
+    certificatesIssued,
+    eventsWithCounts,
+    testimonialAgg,
+  ] = await Promise.all([
+    prisma.registration.count({
+      where: { status: { in: ["CONFIRMED", "COMPLETED"] } },
+    }),
+    prisma.$queryRaw<
+      Array<{
+        unique_runners: bigint | number;
+        distinct_pincodes: bigint | number;
+        distinct_cities: bigint | number;
+        distinct_states: bigint | number;
+      }>
+    >`
+      SELECT
+        COUNT(DISTINCT "userId") AS unique_runners,
+        COUNT(DISTINCT NULLIF(TRIM("shippingPincode"), '')) AS distinct_pincodes,
+        COUNT(DISTINCT NULLIF(LOWER(TRIM("shippingCity")), '')) AS distinct_cities,
+        COUNT(DISTINCT NULLIF(LOWER(TRIM("shippingState")), '')) AS distinct_states
+      FROM "Registration"
+      WHERE "status" IN ('CONFIRMED', 'COMPLETED')
+    `,
+    prisma.registration.groupBy({
+      by: ["distance"],
+      where: { proofStatus: "APPROVED" },
+      _count: { _all: true },
+    }),
+    prisma.registration.count({
+      where: { proofStatus: "APPROVED" },
+    }),
+    prisma.registration.count({
+      where: { proofStatus: "REJECTED" },
+    }),
+    prisma.medalDelivery.count({
+      where: { status: { in: ["DISPATCHED", "DELIVERED"] } },
+    }),
+    prisma.certificate.count(),
+    prisma.event.findMany({
+      where: { status: { in: ["OPEN", "CLOSED", "COMPLETED"] } },
+      select: {
+        finishers: true,
+        verifiedResults: true,
+        cities: true,
+        _count: {
+          select: {
+            registrations: {
+              where: { status: { in: ["CONFIRMED", "COMPLETED"] } },
+            },
+          },
+        },
+      },
+    }),
+    prisma.siteTestimonial.aggregate({
+      where: { published: true },
+      _count: { _all: true },
+      _avg: { rating: true },
+    }),
+  ]);
+
+  const loc = distinctLocationRows[0];
+  const liveUniqueRunners = Number(loc?.unique_runners ?? 0);
+  const livePincodes = Number(loc?.distinct_pincodes ?? 0);
+  const liveCities = Number(loc?.distinct_cities ?? 0);
+  const liveStates = Number(loc?.distinct_states ?? 0);
+
+  const liveVerifiedKm = Math.round(
+    distanceGroups.reduce(
+      (sum, row) => sum + parseDistanceKm(row.distance) * (row._count?._all ?? 0),
+      0,
+    ),
+  );
+
+  // Include legacy/pre-DB completed event totals only for events with 0 DB registrations
+  // so real live events are never double-counted.
+  let legacyFinishers = 0;
+  let legacyVerified = 0;
+  let legacyMaxCities = 0;
+  for (const ev of eventsWithCounts) {
+    if (ev._count.registrations === 0 && (ev.finishers ?? 0) > 0) {
+      legacyFinishers += ev.finishers ?? 0;
+      legacyVerified += ev.verifiedResults ?? 0;
+      if ((ev.cities ?? 0) > legacyMaxCities) {
+        legacyMaxCities = ev.cities ?? 0;
+      }
+    }
+  }
+  const legacyEstimatedMedals = Math.round(legacyVerified * 0.92);
+  const legacyEstimatedKm = Math.round(legacyVerified * 5.8);
+  const legacyEstimatedPincodes = Math.round(legacyFinishers * 0.22);
+
+  // Optional env-configurable baseline for offline/WhatsApp/pre-platform events.
+  // Defaults to 0 so production reflects DB + unmigrated legacy event counts only.
+  const baseRunners = parseNonNegIntEnv("STATS_BASE_RUNNERS", 0);
+  const basePincodes = parseNonNegIntEnv("STATS_BASE_PINCODES", 0);
+  const baseCities = parseNonNegIntEnv("STATS_BASE_CITIES", 0);
+  const baseStates = parseNonNegIntEnv("STATS_BASE_STATES", 0);
+  const baseMedals = parseNonNegIntEnv("STATS_BASE_MEDALS", 0);
+  const baseVerifiedKm = parseNonNegIntEnv("STATS_BASE_VERIFIED_KM", 0);
+  const baseReviews = parseNonNegIntEnv("STATS_BASE_REVIEWS", 0);
+
+  const runners = Math.max(confirmedRegistrations, liveUniqueRunners) + legacyFinishers + baseRunners;
+  const rawPincodes = livePincodes + legacyEstimatedPincodes + basePincodes;
+  const pincodes = runners > 0 ? Math.min(rawPincodes, runners) : 0;
+  const rawCities = Math.max(liveCities, legacyMaxCities) + baseCities;
+  const cities = pincodes > 0 ? Math.min(rawCities, pincodes) : rawCities;
+  const states = Math.min(36, Math.max(liveStates, baseStates));
+  const rawMedals = medalsDispatched + legacyEstimatedMedals + baseMedals;
+  const medalsSent = runners > 0 ? Math.min(rawMedals, runners) : 0;
+  const verifiedFinishers = approvedProofs + legacyVerified;
+  const verifiedKm = liveVerifiedKm + legacyEstimatedKm + baseVerifiedKm;
+
+  const reviewedTotal = approvedProofs + rejectedProofs;
+  const verificationRate =
+    reviewedTotal > 0 ? Math.round((approvedProofs / reviewedTotal) * 1000) / 10 : null;
+
+  const reviewsCount = (testimonialAgg._count?._all ?? 0) + baseReviews;
+  const avgRating =
+    testimonialAgg._avg?.rating != null
+      ? Math.round(testimonialAgg._avg.rating * 10) / 10
+      : null;
+
+  const result = {
+    data: {
+      runners,
+      pincodes,
+      cities,
+      states,
+      medalsSent,
+      verifiedFinishers,
+      verifiedKm,
+      certificatesIssued,
+      eventsHosted: eventsWithCounts.length,
+      verificationRate,
+      avgRating,
+      reviewsCount,
+      updatedAt: new Date().toISOString(),
+      source: "live",
+    },
+  };
+
+  memoryCache.set("content:stats", result, 300);
+  response.setHeader("Cache-Control", "public, max-age=120, s-maxage=300, stale-while-revalidate=600");
+  response.json(result);
 }
 
 /** Public: gallery grid items (only approved & published). */

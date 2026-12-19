@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Heart } from "lucide-react";
 import { Reveal, SectionHeader } from "./reveal";
+import { DEFAULT_SITE_STATS, formatStatNumber } from "../../../lib/events-api";
 
 function InstagramGlyph({ className }: { className?: string }) {
   return (
@@ -19,7 +20,8 @@ const posts = [
   { src: "/images/weekend-long-run.svg", alt: "Weekend long run", likes: "2.8k" },
 ];
 
-export function EventCommunity() {
+export function EventCommunity({ runnerCount }: { runnerCount?: number }) {
+  const countLabel = formatStatNumber(runnerCount ?? DEFAULT_SITE_STATS.runners);
   return (
     <section className="section border-b border-(--line)">
       <div className="container-page">
@@ -31,7 +33,7 @@ export function EventCommunity() {
               <span className="text-gold">Real moments.</span>
             </>
           }
-          lead="Join 25,000+ runners who made RunnerUp part of their journey."
+          lead={`Join ${countLabel} runners who made RunnerUp part of their journey.`}
         />
 
         <div className="mt-10 grid grid-cols-2 gap-3 sm:mt-14 sm:grid-cols-4 sm:gap-4">

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { PageShell } from "../../components/app-shell";
 import { allPublicEvents, farmersDayEvent } from "../../data/events";
-import { fetchEventBySlug } from "../../../lib/events-api";
+import { fetchEventBySlug, fetchSiteStats } from "../../../lib/events-api";
 import { EventHero } from "./event-hero";
 import { EventQuickNav, EventOverview } from "./event-overview";
 import { EventStats } from "./event-stats";
@@ -98,7 +98,10 @@ export async function generateStaticParams() {
 
 export default async function EventDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const event = await fetchEventBySlug(slug);
+  const [event, siteStats] = await Promise.all([
+    fetchEventBySlug(slug),
+    fetchSiteStats(),
+  ]);
   if (!event) notFound();
 
   const isPast =
@@ -344,8 +347,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
               </div>
             </section>
 
-            <EventStats />
-            <EventCommunity />
+            <EventStats stats={siteStats} />
+            <EventCommunity runnerCount={siteStats.runners} />
             <EventReviews />
 
             <section

@@ -13,8 +13,9 @@ import {
   HeartHandshake,
 } from "lucide-react";
 import { PageShell } from "../components/app-shell";
+import { fetchSiteStats, formatStatNumber } from "../../lib/events-api";
 
-export const dynamic = "force-static";
+export const revalidate = 300;
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://runnerup.in";
 
@@ -58,7 +59,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const siteStats = await fetchSiteStats();
   const aboutSchema = {
     "@context": "https://schema.org",
     "@type": "AboutPage",
@@ -97,10 +99,10 @@ export default function AboutPage() {
   };
 
   const stats = [
-    { label: "Active Runners", val: "18,500+" },
-    { label: "Pincodes Delivered", val: "19,000+" },
-    { label: "Solid Metal Medals Sent", val: "14,200+" },
-    { label: "Verified Kilometres", val: "94,000+" },
+    { label: "Active Runners", val: formatStatNumber(siteStats.runners) },
+    { label: "Pincodes Delivered", val: formatStatNumber(siteStats.pincodes) },
+    { label: "Medals Dispatched", val: formatStatNumber(siteStats.medalsSent) },
+    { label: "Verified Kilometres", val: formatStatNumber(siteStats.verifiedKm) },
   ];
 
   const pillars = [
