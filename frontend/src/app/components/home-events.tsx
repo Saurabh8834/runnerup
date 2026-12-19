@@ -80,7 +80,7 @@ function EventCard({ event, index }: { event: PublicEvent; index: number }) {
 
   const [imgSrc, setImgSrc] = useState(initialImage);
   const [imgFailed, setImgFailed] = useState(false);
-  const isClosed = !isFarmersDay && !isKineticRun && (isCancerAwareness || event.status === "closed" || event.status === "past" || isAirForce);
+  const isClosed = !isFarmersDay && (isKineticRun || isCancerAwareness || event.status === "closed" || event.status === "past" || isAirForce);
   const scarcity = useMemo(() => getEventScarcity(event.slug, isClosed), [event.slug, isClosed]);
 
   useEffect(() => {
@@ -181,8 +181,9 @@ function EventCard({ event, index }: { event: PublicEvent; index: number }) {
               <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-amber-500/50 bg-[#1e1308]/90 backdrop-blur-md px-3 py-1 text-[0.65rem] sm:text-[0.7rem] font-black text-amber-300 shadow-md shrink-0">
                 <span>⚡ Kinetic Run</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/50 bg-emerald-950/85 backdrop-blur-md px-2.5 py-1 text-[0.65rem] sm:text-[0.68rem] font-bold text-emerald-300 shadow-md shrink-0">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live &amp; Open
+              <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-rose-500/50 bg-rose-950/90 backdrop-blur-md px-2.5 sm:px-3 py-1 text-[0.62rem] sm:text-[0.68rem] font-black uppercase tracking-wider text-rose-300 shadow-md shrink-0">
+                <span className="h-2 w-2 rounded-full bg-rose-500" />
+                <span>100% Slots Booked</span>
               </span>
             </>
           ) : isCancerAwareness ? (
@@ -233,12 +234,12 @@ function EventCard({ event, index }: { event: PublicEvent; index: number }) {
             <span className="truncate">{event.reward}</span>
           </div>
         )}
-        {/* Scarcity / Official Status Bar (Seats Fill Bar Removed for Kinetic Run per User Request) */}
-        {isKineticRun || isFarmersDay ? (
+        {/* Scarcity / Official Status Bar */}
+        {isFarmersDay ? (
           <div className="mb-3 flex items-center justify-between gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[0.72rem] font-bold text-amber-300 shadow-sm">
             <span className="flex items-center gap-1.5">
               <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-              <span>{isFarmersDay ? "Limited Edition 3D Kisan Diwas Medal" : "Official 3D Metal Finisher Trophy"}</span>
+              <span>Limited Edition 3D Kisan Diwas Medal</span>
             </span>
             <span className="font-mono text-emerald-400 font-extrabold">Open Challenge</span>
           </div>
@@ -248,7 +249,7 @@ function EventCard({ event, index }: { event: PublicEvent; index: number }) {
               <span className="font-bold text-[#ff4b26] flex items-center gap-1">
                 {isClosed ? (
                   <>
-                    <Lock className="h-3.5 w-3.5 text-[#ff4b26]" /> Registrations Closed
+                    <Lock className="h-3.5 w-3.5 text-[#ff4b26]" /> {isKineticRun ? "100% Slots Booked · Closed" : "Registrations Closed"}
                   </>
                 ) : (
                   <>
@@ -257,7 +258,7 @@ function EventCard({ event, index }: { event: PublicEvent; index: number }) {
                 )}
               </span>
               <span className="text-slate-400 font-mono text-[0.72rem]">
-                {scarcity.percent}% filled
+                {isKineticRun ? "100% booked" : `${scarcity.percent}% filled`}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full p-0.5 border bg-black/40 border-white/10">
@@ -298,7 +299,7 @@ function EventCard({ event, index }: { event: PublicEvent; index: number }) {
               <Timer className="h-4 w-4 shrink-0 text-rose-400" />
               <span>Status:</span>
               <span className="font-bold text-white">
-                Closed
+                {isKineticRun ? "100% Booked" : "Closed"}
               </span>
             </div>
           ) : (
@@ -369,9 +370,14 @@ export function HomeEvents({ initial }: { initial?: PublicEvent[] }) {
       list.unshift(farmersDayEvent);
     }
 
-    // Ensure Kinetic Run is present as the active live event
+    // Ensure Kinetic Run is present as a closed showcase event (after Farmers Day when live)
     if (!list.some((ev) => ev.slug.includes("kinetic"))) {
-      list.unshift(kineticRunEvent);
+      const farmersIdx = list.findIndex((ev) => ev.slug.includes("farmer"));
+      if (farmersIdx >= 0) {
+        list.splice(farmersIdx + 1, 0, kineticRunEvent);
+      } else {
+        list.unshift(kineticRunEvent);
+      }
     }
 
     // Ensure Cancer Awareness is present as a concluded challenge

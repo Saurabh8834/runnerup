@@ -14,6 +14,7 @@ export function EventCta({ event }: { event: PublicEvent }) {
   if (
     event.status === "closed" ||
     event.status === "past" ||
+    event.slug.includes("kinetic") ||
     event.slug.includes("cancer") ||
     event.slug.includes("air-force") ||
     event.slug.includes("airforce")

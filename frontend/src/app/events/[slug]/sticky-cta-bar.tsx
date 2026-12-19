@@ -28,7 +28,7 @@ export function EventStickyCta({
   const [isRegistered, setIsRegistered] = useState(false);
 
   useEffect(() => {
-    if (!isSignedIn || slug.includes("air-force") || slug.includes("airforce") || slug.includes("cancer")) {
+    if (!isSignedIn || slug.includes("kinetic") || slug.includes("air-force") || slug.includes("airforce") || slug.includes("cancer")) {
       return;
     }
 
@@ -80,7 +80,7 @@ export function EventStickyCta({
     };
   }, [isSignedIn, getToken, slug]);
 
-  if (slug.includes("air-force") || slug.includes("airforce") || slug.includes("cancer")) {
+  if (slug.includes("kinetic") || slug.includes("air-force") || slug.includes("airforce") || slug.includes("cancer")) {
     return null;
   }
 

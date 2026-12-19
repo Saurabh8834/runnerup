@@ -106,14 +106,6 @@ const fallbackEvents: RegisterEventOption[] = [
       ]
     : []),
   {
-    label: "Kinetic Run Virtual Challenge 2026",
-    value: "kinetic-run-virtual-challenge-2026",
-    amount: "₹499",
-    priceInPaise: 49900,
-    distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
-    activityTypes: ["running", "cycling", "walking"],
-  },
-  {
     label: "Monsoon Mountain Miles",
     value: "monsoon-mountain-miles",
     amount: "₹499",
@@ -273,13 +265,16 @@ function PaymentRegistrationFormInner() {
 
   const [events, setEvents] = useState<RegisterEventOption[]>(fallbackEvents);
   const isCancerQuery = Boolean(eventFromQuery?.includes("cancer"));
+  const isKineticQuery = Boolean(eventFromQuery?.includes("kinetic"));
   const [selectedEvent, setSelectedEvent] = useState(
-    isCancerQuery ? fallbackEvents[0].value : (eventFromQuery || fallbackEvents[0].value),
+    isCancerQuery || isKineticQuery ? fallbackEvents[0].value : (eventFromQuery || fallbackEvents[0].value),
   );
   const [status, setStatus] = useState<"idle" | "creating" | "paying" | "paid" | "error">("idle");
   const [message, setMessage] = useState(
-    isCancerQuery
-      ? "Notice: National Cancer Awareness Day 2026 has concluded. You are registering for Kinetic Run Virtual Challenge 2026."
+    isKineticQuery
+      ? "Notice: Kinetic Run Virtual Challenge 2026 is closed (100% slots booked). You are registering for Farmers Day Virtual Challenge 2026."
+      : isCancerQuery
+      ? "Notice: National Cancer Awareness Day 2026 has concluded. You are registering for Farmers Day Virtual Challenge 2026."
       : "Complete the steps below to secure your official race bib & medal."
   );
   const paidRef = useRef(false);
@@ -446,6 +441,7 @@ function PaymentRegistrationFormInner() {
           .filter(
             (row) =>
               row.registrationOpen !== false &&
+              !row.slug.includes("kinetic") &&
               !row.slug.includes("air-force") &&
               !row.slug.includes("airforce") &&
               !row.slug.includes("cancer") &&
@@ -473,17 +469,19 @@ function PaymentRegistrationFormInner() {
           });
 
         if (cancelled) return;
-        const kineticFallback = fallbackEvents.find((e) => e.value.includes("kinetic")) ?? fallbackEvents[0];
         const farmersFallback = fallbackEvents.find((e) => e.value.includes("farmer"));
-        const hasKineticEvent = open.some((e) => e.value.includes("kinetic"));
-        let combined = hasKineticEvent ? open : [kineticFallback, ...open];
+        let combined: RegisterEventOption[] = [...open];
         if (IS_FARMERS_DAY_LIVE && farmersFallback && !combined.some((e) => e.value.includes("farmer"))) {
           combined = [farmersFallback, ...combined];
+        }
+        if (combined.length === 0) {
+          combined = fallbackEvents;
         }
         setEvents(combined);
         setSelectedEvent((prev) => {
           if (
             eventFromQuery &&
+            !eventFromQuery.includes("kinetic") &&
             !eventFromQuery.includes("air-force") &&
             !eventFromQuery.includes("airforce") &&
             !eventFromQuery.includes("cancer") &&
@@ -492,8 +490,7 @@ function PaymentRegistrationFormInner() {
             const matched = combined.find(
               (e) =>
                 e.value === eventFromQuery ||
-                (eventFromQuery.includes("farmer") && e.value.includes("farmer")) ||
-                (eventFromQuery.includes("kinetic") && e.value.includes("kinetic")),
+                (eventFromQuery.includes("farmer") && e.value.includes("farmer")),
             );
             return matched ? matched.value : combined[0].value;
           }

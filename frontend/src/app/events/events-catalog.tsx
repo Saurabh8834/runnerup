@@ -135,7 +135,7 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
   const [imgSrc, setImgSrc] = useState<string | undefined>(defaultPoster);
   const [imgFailed, setImgFailed] = useState(false);
   const hasBannerImage = Boolean(imgSrc) && !imgFailed;
-  const isClosed = !isFarmersDay && !isKineticRun && (isCancerAwareness || event.status === "closed" || event.status === "past" || isAirForce);
+  const isClosed = !isFarmersDay && (isKineticRun || isCancerAwareness || event.status === "closed" || event.status === "past" || isAirForce);
   const scarcity = useMemo(() => getEventScarcity(event.slug, isClosed), [event.slug, isClosed]);
 
   useEffect(() => {
@@ -248,8 +248,9 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
               <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-amber-500/50 bg-[#1e1308]/90 backdrop-blur-md px-3 py-1 text-[0.65rem] sm:text-[0.7rem] font-black text-amber-300 shadow-md shrink-0">
                 <span>⚡ Kinetic Run</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/50 bg-emerald-950/85 backdrop-blur-md px-2.5 py-1 text-[0.65rem] sm:text-[0.68rem] font-bold text-emerald-300 shadow-md shrink-0">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live &amp; Open
+              <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-rose-500/50 bg-rose-950/90 backdrop-blur-md px-2.5 sm:px-3 py-1 text-[0.62rem] sm:text-[0.68rem] font-black uppercase tracking-wider text-rose-300 shadow-md shrink-0">
+                <span className="h-2 w-2 rounded-full bg-rose-500" />
+                <span>100% Slots Booked</span>
               </span>
             </>
           ) : isCancerAwareness ? (
@@ -304,12 +305,17 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
             <span className="font-mono text-amber-300 font-extrabold">23–30 Dec 2026</span>
           </div>
         ) : isKineticRun ? (
-          <div className="mb-3 flex items-center justify-between gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[0.72rem] font-bold text-amber-300 shadow-sm">
-            <span className="flex items-center gap-1.5">
-              <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-              <span>Official 3D Sculpted Finisher Kit</span>
-            </span>
-            <span className="font-mono text-emerald-400 font-extrabold">10–20 Dec 2026</span>
+          <div className="mb-3 space-y-1.5">
+            <div className="flex items-center justify-between text-[0.72rem]">
+              <span className="font-bold text-rose-400 flex items-center gap-1.5">
+                <Lock className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                <span>100% Slots Booked · Closed</span>
+              </span>
+              <span className="font-mono text-rose-300 font-bold">100%</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full p-0.5 border bg-black/40 border-rose-500/30">
+              <div className="h-full w-full rounded-full bg-gradient-to-r from-rose-600 to-[#ff4b26]" />
+            </div>
           </div>
         ) : isCancerAwareness || isClosed ? (
           <div className="mb-3 inline-flex items-center gap-1.5 text-[0.72rem] font-semibold text-rose-400">
@@ -351,7 +357,7 @@ function OpenEventCard({ event, index = 0 }: { event: PublicEvent; index?: numbe
             <div className="flex items-center gap-1.5 text-[0.72rem] font-semibold text-rose-400">
               <Timer className="h-3.5 w-3.5 shrink-0 text-rose-400" />
               <span>Status:</span>
-              <span className="font-bold text-white">Closed</span>
+              <span className="font-bold text-white">{isKineticRun ? "100% Booked" : "Closed"}</span>
             </div>
           ) : (
             <div className="flex items-center gap-1.5 text-[0.72rem]">
@@ -789,8 +795,8 @@ export function EventsCatalog({
         const mappedUpcoming = deduplicateEvents([
           ...apiMappedUpcoming,
           ...(IS_FARMERS_DAY_LIVE ? [farmersDayEvent] : []),
-          cancerAwarenessEvent,
           kineticRunEvent,
+          cancerAwarenessEvent,
         ]);
         const mappedPast = deduplicateEvents(pastApi.map((event) => mapApiEventToPublic(event, "past")));
 

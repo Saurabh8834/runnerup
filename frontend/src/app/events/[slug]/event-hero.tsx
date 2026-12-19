@@ -172,11 +172,19 @@ export function EventHero({ event, isPast }: { event: PublicEvent; isPast: boole
                   isPast ? "text-rose-300" : "text-amber-400"
                 }`}
               >
-                {isPast ? "REGISTRATIONS CLOSED · EVENT CONCLUDED" : eyebrowDate}
+                {isPast
+                  ? isKineticRun
+                    ? "100% SLOTS BOOKED · REGISTRATIONS CLOSED"
+                    : "REGISTRATIONS CLOSED · EVENT CONCLUDED"
+                  : eyebrowDate}
               </span>
               <span className="text-zinc-500">·</span>
               <span className="text-zinc-300 font-bold uppercase tracking-wider text-[0.68rem] sm:text-xs">
-                {isPast ? "OFFICIAL CHALLENGE CONCLUDED" : "RUN, WALK OR CYCLE"}
+                {isPast
+                  ? isKineticRun
+                    ? "SOLD OUT"
+                    : "OFFICIAL CHALLENGE CONCLUDED"
+                  : "RUN, WALK OR CYCLE"}
               </span>
             </motion.div>
 
@@ -294,6 +302,31 @@ export function EventHero({ event, isPast }: { event: PublicEvent; isPast: boole
                 className="lg:hidden my-2.5 sm:my-4 w-full flex flex-col items-center justify-center relative"
               >
                 <Medal3DViewer slug={event.slug} eventName={event.name} size="mobile" isPast={isPast} />
+              </motion.div>
+            )}
+
+            {/* 100% Slots Booked & Next Event Callout (for closed Kinetic Run) */}
+            {isPast && isKineticRun && (
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.24 }}
+                className="mt-4 w-full max-w-xl rounded-2xl border border-rose-500/35 bg-gradient-to-b from-rose-950/40 via-[#141118]/90 to-[#0d1915]/90 p-4 sm:p-5 text-left shadow-xl"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-black uppercase tracking-wider">
+                  <span className="text-rose-300">🔒 Registration Closed · Sold Out</span>
+                  <span className="rounded-full bg-rose-500/20 border border-rose-500/40 px-2.5 py-0.5 text-[0.68rem] text-rose-200 font-mono">
+                    100% Slots Booked
+                  </span>
+                </div>
+                <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-black/50 border border-rose-500/30 p-0.5">
+                  <div className="h-full w-full rounded-full bg-gradient-to-r from-rose-600 via-[#ff4b26] to-amber-500" />
+                </div>
+                <p className="mt-3 text-xs sm:text-sm text-zinc-200 leading-relaxed">
+                  All slots for <strong className="text-white">Kinetic Run Virtual Challenge 2026</strong> are{" "}
+                  <strong className="text-rose-300">100% booked</strong>. Don&apos;t miss our next live challenge:{" "}
+                  <strong className="text-emerald-300">Farmers Day Virtual Challenge 2026</strong> (23–30 Dec 2026).
+                </p>
               </motion.div>
             )}
 
@@ -445,10 +478,10 @@ export function EventHero({ event, isPast }: { event: PublicEvent; isPast: boole
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <Link
-                    href="/events/kinetic-run-virtual-challenge-2026"
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#e64833] via-[#ff5e3a] to-[#d63b25] text-white font-black text-sm sm:text-base px-8 py-3.5 shadow-lg shadow-[#e64833]/30 active:scale-95 transition-all cursor-pointer"
+                    href="/events/farmers-day-virtual-challenge-2026"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-600 hover:brightness-110 text-white font-black text-sm sm:text-base px-8 py-3.5 shadow-lg shadow-emerald-600/30 active:scale-95 transition-all cursor-pointer"
                   >
-                    <span>Explore Kinetic Run Challenge ⚡</span>
+                    <span>Join Next Event: Farmers Day 🌾</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>

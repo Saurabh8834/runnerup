@@ -31,7 +31,7 @@ export function PersistentRegisterCta() {
     return null;
   }
 
-  const targetHref = "/events/kinetic-run-virtual-challenge-2026";
+  const targetHref = "/events/farmers-day-virtual-challenge-2026";
 
   return (
     <>
@@ -51,10 +51,10 @@ export function PersistentRegisterCta() {
             </span>
             <div className="min-w-0 flex flex-col justify-center">
               <span className="text-[11px] font-black uppercase tracking-wider text-white truncate">
-                Kinetic Run 2026
+                Farmers Day 2026
               </span>
               <p className="text-[9px] font-medium text-emerald-400 truncate">
-                3D Winged Medal · Free Delivery
+                3D Medal + Keychain · Free Delivery
               </p>
             </div>
           </div>
@@ -92,10 +92,10 @@ export function PersistentRegisterCta() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#ff4b26]" />
             </span>
             <span className="text-xs font-bold text-white tracking-wide">
-              Kinetic Run Virtual Challenge
+              Farmers Day Virtual Challenge
             </span>
             <span className="text-[10px] text-emerald-400 font-medium hidden lg:inline">
-              · Heavyweight 3D Winged Medal
+              · 3D Medal + Keychain &amp; Magnet
             </span>
           </div>
 

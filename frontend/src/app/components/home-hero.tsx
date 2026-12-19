@@ -23,32 +23,32 @@ type HomeHeroProps = {
 
 export function HomeHero({ featuredEvent }: HomeHeroProps) {
   const router = useRouter();
-  const [vaultTab, setVaultTab] = useState<"kinetic" | "cancer" | "hallOfFame">("kinetic");
-  const [cancerMedalSide, setCancerMedalSide] = useState<"front" | "back">("front");
+  const [vaultTab, setVaultTab] = useState<"farmers" | "kinetic" | "hallOfFame">("farmers");
+  const [farmersMedalSide, setFarmersMedalSide] = useState<"front" | "back">("front");
   const [kineticMedalSide, setKineticMedalSide] = useState<"front" | "back">("front");
   const [iafMedalSide, setIafMedalSide] = useState<"front" | "back">("front");
 
-  // Tab 1: Next Active Live Challenge (Kinetic Run, 10–20 Dec)
+  // Tab 1: Active Live Challenge (Farmers Day, 23–30 Dec)
+  const farmersTitle = "Farmers Day Virtual Challenge 2026";
+  const farmersSlug = "farmers-day-virtual-challenge-2026";
+  const farmersDistances = "1.5K • 3K • 5K • 10K • 21K Half Marathon";
+  const farmersImages = getEventMedalImages(farmersSlug);
+
+  // Tab 2: Closed Challenge — 100% Slots Booked (Kinetic Run, 10–20 Dec)
   const kineticTitle = "Kinetic Run Virtual Challenge 2026";
   const kineticSlug = "kinetic-run-virtual-challenge-2026";
   const kineticDistances = "1.5K • 3K • 5K • 10K • 21K Half Marathon";
   const kineticImages = getEventMedalImages(kineticSlug);
-
-  // Tab 2: Concluded Challenge Under Verification (Cancer Awareness)
-  const cancerTitle = "National Cancer Awareness Day Virtual Challenge 2026";
-  const cancerSlug = "national-cancer-awareness-day-virtual-run-2026";
-  const cancerDistances = "1.5K • 3K • 5K • 10K • 21K Half Marathon";
-  const cancerImages = getEventMedalImages(cancerSlug);
 
   const handleTrophyCardClick = (e: React.MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest("[data-prevent-card-nav]") || target.closest("button") || target.closest("a")) {
       return;
     }
-    if (vaultTab === "kinetic") {
+    if (vaultTab === "farmers") {
+      router.push(`/events/${farmersSlug}`);
+    } else if (vaultTab === "kinetic") {
       router.push(`/events/${kineticSlug}`);
-    } else if (vaultTab === "cancer") {
-      router.push(`/leaderboard?event=${cancerSlug}`);
     } else {
       router.push("/leaderboard");
     }
@@ -212,31 +212,31 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
           >
 
             <div>
-              {/* Interactive Vault Switcher (Dynamic Active Challenge vs Concluded Hall of Fame Proof) */}
+              {/* Interactive Vault Switcher (Dynamic Active Challenge vs Closed Showcase vs Hall of Fame Proof) */}
               <div data-prevent-card-nav className="flex items-center gap-1.5 p-1 rounded-xl bg-black/50 border border-white/10 mb-3">
+                <button
+                  type="button"
+                  onClick={() => setVaultTab("farmers")}
+                  className={`flex-1 py-1.5 px-2 rounded-lg text-[10.5px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+                    vaultTab === "farmers"
+                      ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                  <span>🌾 Live Challenge</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setVaultTab("kinetic")}
                   className={`flex-1 py-1.5 px-2 rounded-lg text-[10.5px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
                     vaultTab === "kinetic"
-                      ? "bg-gradient-to-r from-[#ff4b26] to-[#ff7844] text-white shadow-sm"
+                      ? "bg-gradient-to-r from-rose-600 to-[#ff4b26] text-white shadow-sm"
                       : "text-slate-400 hover:text-white"
                   }`}
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>⚡ Live Challenge</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setVaultTab("cancer")}
-                  className={`flex-1 py-1.5 px-2 rounded-lg text-[10.5px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
-                    vaultTab === "cancer"
-                      ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <span>🎗️ Cancer Day</span>
+                  <span>⚡ Kinetic Run</span>
                 </button>
 
                 <button
@@ -253,23 +253,23 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                 </button>
               </div>
 
-              {/* TAB: CONCLUDED CHALLENGE (CANCER AWARENESS - UNDER AUDIT & VERIFICATION) */}
-              {vaultTab === "cancer" ? (
+              {/* TAB: ACTIVE LIVE CHALLENGE (FARMERS DAY 2026 - 23–30 DEC) */}
+              {vaultTab === "farmers" ? (
                 <>
                   <div className="flex items-center justify-between text-xs font-bold text-slate-400 mb-2.5 h-6">
-                    <span className="flex items-center gap-1.5 text-amber-400">
-                      <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
-                      <span>Concluded · GPS Verification</span>
+                    <span className="flex items-center gap-1.5 text-emerald-400">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span>Open for Registration · 23–30 Dec</span>
                     </span>
-                    <span className="text-purple-400 font-mono text-[11px] bg-purple-500/10 border border-purple-500/20 px-2.5 py-0.5 rounded-full">
-                      100% Solid Metal
+                    <span className="text-emerald-300 font-mono text-[11px] bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
+                      3D Kisan Medal
                     </span>
                   </div>
 
                   <div className="relative overflow-hidden rounded-2xl bg-black/60 p-4 pb-12 border border-white/10 flex items-center justify-center h-[310px]">
-                    {/* Subtle Purple Glow */}
+                    {/* Subtle Emerald Glow */}
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-[1]">
-                      <div className="h-52 w-52 rounded-full bg-purple-600/25 blur-3xl transition-colors duration-500" />
+                      <div className="h-52 w-52 rounded-full bg-emerald-500/25 blur-3xl transition-colors duration-500" />
                     </div>
 
                     {/* 3D Flip Container */}
@@ -280,7 +280,7 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                       <div
                         style={{
                           transformStyle: "preserve-3d",
-                          transform: cancerMedalSide === "back" ? "rotateY(180deg)" : "rotateY(0deg)",
+                          transform: farmersMedalSide === "back" ? "rotateY(180deg)" : "rotateY(0deg)",
                           transition: "transform 0.65s cubic-bezier(0.4, 0.2, 0.2, 1)",
                         }}
                         className="relative w-full h-full flex items-center justify-center"
@@ -292,11 +292,12 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={cancerImages.front}
-                            alt="Cancer Awareness Finisher Medal - Front"
-                            loading="lazy"
+                            src={farmersImages.front}
+                            alt="Farmers Day Finisher Medal - Front"
+                            fetchPriority="high"
+                            loading="eager"
                             decoding="async"
-                            className="h-full w-auto max-h-[265px] object-contain drop-shadow-[0_20px_45px_rgba(168,85,247,0.45)] select-none scale-[1.04] transition-transform duration-300"
+                            className="h-full w-auto max-h-[265px] object-contain drop-shadow-[0_20px_45px_rgba(16,185,129,0.45)] select-none scale-[1.04] transition-transform duration-300"
                           />
                         </div>
 
@@ -307,11 +308,11 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={cancerImages.back}
-                            alt="Cancer Awareness Finisher Medal - Back"
+                            src={farmersImages.back}
+                            alt="Farmers Day Finisher Medal - Back"
                             loading="lazy"
                             decoding="async"
-                            className="h-full w-auto max-h-[265px] object-contain drop-shadow-[0_20px_45px_rgba(168,85,247,0.45)] select-none scale-[1.04] transition-transform duration-300"
+                            className="h-full w-auto max-h-[265px] object-contain drop-shadow-[0_20px_45px_rgba(16,185,129,0.45)] select-none scale-[1.04] transition-transform duration-300"
                           />
                         </div>
                       </div>
@@ -321,10 +322,10 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                     <div data-prevent-card-nav className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-full border border-white/20 bg-black/85 backdrop-blur-md p-1 shadow-xl whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => setCancerMedalSide("front")}
+                        onClick={() => setFarmersMedalSide("front")}
                         className={`rounded-full px-4 py-1 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                          cancerMedalSide === "front"
-                            ? "bg-purple-600 text-white shadow-md"
+                          farmersMedalSide === "front"
+                            ? "bg-emerald-600 text-white shadow-md"
                             : "text-slate-400 hover:text-white"
                         }`}
                       >
@@ -332,10 +333,10 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setCancerMedalSide("back")}
+                        onClick={() => setFarmersMedalSide("back")}
                         className={`rounded-full px-4 py-1 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                          cancerMedalSide === "back"
-                            ? "bg-indigo-600 text-white shadow-md"
+                          farmersMedalSide === "back"
+                            ? "bg-teal-600 text-white shadow-md"
                             : "text-slate-400 hover:text-white"
                         }`}
                       >
@@ -346,25 +347,25 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
 
                   <div className="mt-3.5 space-y-1 h-12 flex flex-col justify-center">
                     <div className="flex items-center justify-between gap-2">
-                      <h4 className="text-sm font-black text-white truncate">{cancerTitle}</h4>
-                      <span className="text-xs font-black text-slate-400 shrink-0">Closed</span>
+                      <h4 className="text-sm font-black text-white truncate">{farmersTitle}</h4>
+                      <span className="text-xs font-black text-amber-400 shrink-0">₹499</span>
                     </div>
                     <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span className="truncate">{cancerDistances}</span>
-                      <span className="text-[10px] font-bold text-amber-400 shrink-0">Registrations Closed</span>
+                      <span className="truncate">{farmersDistances}</span>
+                      <span className="text-[10px] font-bold text-emerald-400 shrink-0">Open for Registration</span>
                     </div>
                   </div>
                 </>
               ) : vaultTab === "kinetic" ? (
-                /* TAB: ACTIVE LIVE CHALLENGE (KINETIC RUN 2026 - 10-20 DEC) */
+                /* TAB: CLOSED CHALLENGE — 100% SLOTS BOOKED (KINETIC RUN 2026 - 10-20 DEC) */
                 <>
                   <div className="flex items-center justify-between text-xs font-bold text-slate-400 mb-2.5 h-6">
-                    <span className="flex items-center gap-1.5 text-emerald-400">
-                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                      <span>Open for Registration · 10–20 Dec</span>
+                    <span className="flex items-center gap-1.5 text-rose-400">
+                      <span className="h-2 w-2 rounded-full bg-rose-500" />
+                      <span>100% Slots Booked · Closed</span>
                     </span>
-                    <span className="text-orange-400 font-mono text-[11px] bg-orange-500/10 border border-orange-500/20 px-2.5 py-0.5 rounded-full">
-                      3D Sculpted Wings
+                    <span className="text-rose-300 font-mono text-[11px] bg-rose-500/15 border border-rose-500/30 px-2.5 py-0.5 rounded-full">
+                      Sold Out
                     </span>
                   </div>
 
@@ -450,11 +451,11 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                   <div className="mt-3.5 space-y-1 h-12 flex flex-col justify-center">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="text-sm font-black text-white truncate">{kineticTitle}</h4>
-                      <span className="text-xs font-black text-amber-400 shrink-0">₹499</span>
+                      <span className="text-xs font-black text-rose-400 shrink-0">Closed</span>
                     </div>
                     <div className="flex items-center justify-between text-xs text-slate-400">
                       <span className="truncate">{kineticDistances}</span>
-                      <span className="text-[10px] font-bold text-emerald-400 shrink-0">Open for Registration</span>
+                      <span className="text-[10px] font-bold text-rose-400 shrink-0">100% Slots Booked</span>
                     </div>
                   </div>
                 </>
@@ -558,25 +559,25 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
             </div>
 
             {/* Bottom Link (Uniform Height & Alignment) */}
-            {vaultTab === "cancer" ? (
+            {vaultTab === "farmers" ? (
               <Link
-                href={`/leaderboard?event=${cancerSlug}`}
+                href={`/events/${farmersSlug}`}
                 className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs h-9 group/link"
               >
-                <span className="text-slate-400">Official Leaderboard Standings</span>
-                <span className="text-purple-400 font-bold group-hover/link:translate-x-0.5 transition-transform flex items-center gap-1">
-                  <span>View Finisher Board</span>
+                <span className="text-slate-400">Medal + Keychain &amp; Magnet Included</span>
+                <span className="text-emerald-400 font-bold group-hover/link:translate-x-0.5 transition-transform flex items-center gap-1">
+                  <span>Register for Challenge</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </Link>
             ) : vaultTab === "kinetic" ? (
               <Link
-                href={`/events/${kineticSlug}`}
+                href={`/events/${farmersSlug}`}
                 className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs h-9 group/link"
               >
-                <span className="text-slate-400">Guaranteed Pan-India Finisher Kit</span>
-                <span className="text-[#ff4b26] font-bold group-hover/link:translate-x-0.5 transition-transform flex items-center gap-1">
-                  <span>Register for Challenge</span>
+                <span className="text-rose-300">100% Booked · Next Event Open</span>
+                <span className="text-emerald-400 font-bold group-hover/link:translate-x-0.5 transition-transform flex items-center gap-1">
+                  <span>Join Farmers Day 🌾</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </Link>

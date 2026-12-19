@@ -577,24 +577,24 @@ export function AppHeader() {
 
                   {/* Primary Next Challenge Top Pill Banner */}
                   <Link
-                    href="/events/kinetic-run-virtual-challenge-2026"
+                    href="/events/farmers-day-virtual-challenge-2026"
                     onClick={() => setOpen(false)}
-                    className="group flex items-center justify-between rounded-2xl bg-gradient-to-r from-[#ff4b26]/20 via-[#ff4b26]/10 to-transparent border border-[#ff4b26]/40 p-3 text-white transition-all hover:border-[#ff4b26] active:scale-[0.98] shrink-0"
+                    className="group flex items-center justify-between rounded-2xl bg-gradient-to-r from-emerald-500/20 via-emerald-500/10 to-transparent border border-emerald-500/40 p-3 text-white transition-all hover:border-emerald-400 active:scale-[0.98] shrink-0"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#ff4b26] text-white shrink-0 shadow-md">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-600 text-white shrink-0 shadow-md">
                         <Sparkles className="h-4 w-4 text-white" />
                       </span>
                       <div className="min-w-0">
                         <p className="text-xs font-black uppercase tracking-wide text-white truncate leading-tight">
-                          Kinetic Run 2026
+                          Farmers Day 2026
                         </p>
-                        <p className="text-[11px] text-amber-300 font-semibold truncate leading-tight mt-0.5">
-                          Active Challenge · 10–20 Dec
+                        <p className="text-[11px] text-emerald-300 font-semibold truncate leading-tight mt-0.5">
+                          Active Challenge · 23–30 Dec
                         </p>
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-amber-400 shrink-0 transition-transform group-hover:translate-x-1" />
+                    <ArrowRight className="h-4 w-4 text-emerald-400 shrink-0 transition-transform group-hover:translate-x-1" />
                   </Link>
 
                   {/* Clean Unified Navigation Links - Single Professional Color Combination */}

@@ -131,6 +131,7 @@ export function mapApiEventToPublic(
 
   const isPast =
     forcePhase === "past" ||
+    isKineticRun ||
     isCancerAwareness ||
     event.phase === "past" ||
     event.registrationOpen === false ||
@@ -204,7 +205,7 @@ export function mapApiEventToPublic(
       isFarmersDay
         ? "upcoming"
         : isKineticRun
-        ? "upcoming"
+        ? "closed"
         : isCancerAwareness
         ? "closed"
         : event.status === "CLOSED" || event.status === "closed"
@@ -272,28 +273,13 @@ export const fetchOpenEvents = cache(async function fetchOpenEvents(options?: {
     const json = await fetchBackendJsonWithFallback<{ data?: ApiEvent[] }>("/api/events?scope=open", 60);
     if (json && Array.isArray(json.data) && json.data.length > 0) {
       const rows = [...json.data];
-        // Ensure Kinetic Run is included locally for preview & testing
-        if (!rows.some((r) => r.slug.includes("kinetic"))) {
-          rows.unshift({
-            id: "kinetic-run-virtual-challenge-2026",
-            title: "Kinetic Run Virtual Challenge 2026",
-            slug: "kinetic-run-virtual-challenge-2026",
-            description:
-              "Turn your energy into unstoppable momentum. Challenge your limits across India, conquer your distance, and claim your exclusive 3D sculpted Kinetic Finisher Medal.",
-            status: "OPEN",
-            startsAt: "2026-12-10T00:00:00.000Z",
-            endsAt: "2026-12-20T23:59:59.000Z",
-            distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
-            priceInPaise: 49900,
-            paymentRequired: true,
-            medalIncluded: true,
-            featured: true,
-            phase: "upcoming",
-            registrationOpen: true,
-            bannerImageUrl: "/images/kinetic-run-medal-front.webp?v=2",
-          } as ApiEvent);
-        }
-        const openRows = rows.filter((r) => !r.slug.includes("cancer") && !r.slug.includes("air-force") && (IS_FARMERS_DAY_LIVE || !r.slug.includes("farmer")));
+        const openRows = rows.filter(
+          (r) =>
+            !r.slug.includes("kinetic") &&
+            !r.slug.includes("cancer") &&
+            !r.slug.includes("air-force") &&
+            (IS_FARMERS_DAY_LIVE || !r.slug.includes("farmer")),
+        );
         if (IS_FARMERS_DAY_LIVE && !openRows.some((r) => r.slug.includes("farmer"))) {
           openRows.unshift({
             id: farmersDayEvent.slug,
