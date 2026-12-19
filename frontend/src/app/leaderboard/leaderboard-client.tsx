@@ -303,7 +303,7 @@ export function LeaderboardClient({
 
   const [events, setEvents] = useState<EventOption[]>(
     publicEvents
-      .filter((e) => !e.slug.includes("kinetic") && !e.slug.includes("krun"))
+      .filter((e) => !e.slug.includes("farmer"))
       .map((e) => ({
         slug: e.slug,
         name: e.name,
@@ -430,7 +430,7 @@ export function LeaderboardClient({
       }>;
       if (list.length > 0) {
         const mapped = list
-          .filter((e) => !e.slug.includes("kinetic") && !e.slug.includes("krun") && !e.slug.includes("farmer"))
+          .filter((e) => !e.slug.includes("farmer"))
           .map((e) => ({
             id: e.id,
             slug: e.slug,
@@ -764,7 +764,9 @@ export function LeaderboardClient({
           <div className="mx-auto max-w-3xl text-center mb-6">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-300 mb-3 shadow-xs">
               <Trophy className="h-3.5 w-3.5 text-amber-400" />
-              OFFICIAL NATIONAL LEADERBOARD · LIVE REVEAL
+              {isKineticEvent && !isRevealed
+                ? "OFFICIAL NATIONAL LEADERBOARD · REVEAL COUNTDOWN"
+                : "OFFICIAL NATIONAL LEADERBOARD · LIVE REVEAL"}
             </span>
             <h1 className="font-display font-black text-3xl sm:text-5xl uppercase tracking-tight text-white">
               THE FINISHERS&apos; <span className="text-[#ff4b26]">BOARD</span>
@@ -948,7 +950,16 @@ export function LeaderboardClient({
           )}
 
           {/* Loading / Error States */}
-          {loading ? (
+          {isKineticEvent && !isRevealed && activeTab === "verified" ? (
+            <LeaderboardCountdown
+              userReg={userStanding?.currentDistanceReg || userStanding?.otherDistanceReg || null}
+              onTimerComplete={() => setIsRevealed(true)}
+              eventName="Kinetic Run Virtual Challenge 2026"
+              targetTimestamp={targetRevealTime}
+              revealLabel="21 Dec 2026, 6:00 PM IST"
+              isCancerEvent={false}
+            />
+          ) : loading ? (
             <div className="mt-12 flex flex-col items-center justify-center rounded-3xl border border-[#90aead]/30 bg-white py-16 shadow-lg">
               <div className="h-8 w-8 animate-spin rounded-full border-3 border-white/10 border-t-[#e64833]" />
               <p className="mt-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-400">
@@ -986,20 +997,15 @@ export function LeaderboardClient({
               {/* ── TAB 1: VERIFIED LEADERBOARD ─────────────────────── */}
               {activeTab === "verified" && (
                 <div className="mt-8 space-y-10">
-                  {isKineticEvent ? (
-                    <div className="space-y-8">
-                      <div className="rounded-3xl border border-[#90aead]/30 bg-white p-8 sm:p-14 text-center shadow-lg">
-                        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/30 mb-4 shadow">
-                          <Trophy className="h-7 w-7" />
-                        </div>
-                        <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-[#14242a]">
-                          Leaderboard Standings Under Seal
-                        </h3>
-                        <p className="mt-2 text-xs sm:text-sm text-[#244855] max-w-lg mx-auto leading-relaxed font-medium">
-                          Registrations are currently active! The Kinetic Run Virtual Challenge takes place on 10–20 December 2026 (last proof submission window: 21 December at 11:59 AM IST). The official GPS-verified leaderboard and category standings will go live on 21 December at 6:00 PM IST after all activity proofs are audited.
-                        </p>
-                      </div>
-                    </div>
+                  {isKineticEvent && !isRevealed ? (
+                    <LeaderboardCountdown
+                      userReg={userStanding?.currentDistanceReg || userStanding?.otherDistanceReg || null}
+                      onTimerComplete={() => setIsRevealed(true)}
+                      eventName="Kinetic Run Virtual Challenge 2026"
+                      targetTimestamp={targetRevealTime}
+                      revealLabel="21 Dec 2026, 6:00 PM IST"
+                      isCancerEvent={false}
+                    />
                   ) : (
                     <>
                       {/* Top 3 3D Stepped Podium */}

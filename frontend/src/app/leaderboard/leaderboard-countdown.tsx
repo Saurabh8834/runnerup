@@ -82,11 +82,11 @@ export function LeaderboardCountdown({
 
   return (
     <div className="my-8 rounded-3xl border border-[#90aead]/30 bg-[#14242a] text-[#fbe9d0] shadow-2xl overflow-hidden relative isolate">
-      {/* Top Accent Stripe: Cancer Awareness Ribbon Ribbon (Rose -> Amber -> Gold) or Indian Tricolor */}
+      {/* Top Accent Stripe: Kinetic / Cancer Awareness Ribbon */}
       {isCancerEvent ? (
         <div className="h-1.5 w-full bg-gradient-to-r from-[#e64833] via-[#ff6b57] to-amber-400" />
       ) : (
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#ff4b26] via-amber-400 to-[#ff4b26]" />
       )}
 
       <div className="p-6 sm:p-10 text-center relative overflow-hidden">
@@ -118,18 +118,23 @@ export function LeaderboardCountdown({
                 <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-xs sm:text-sm font-bold text-amber-300">
-                    Submission Window Closed · GPS Proof Not Submitted
+                    {isCancerEvent
+                      ? "Submission Window Closed · GPS Proof Not Submitted"
+                      : "GPS Activity Proof Pending"}
                   </p>
                   <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5">
-                    Bib: <strong className="text-white font-mono">{userReg.bibNumber}</strong> ({userReg.distance}) — The GPS activity proof submission deadline for the National Cancer Awareness Day Challenge has concluded.
+                    Bib: <strong className="text-white font-mono">{userReg.bibNumber}</strong> ({userReg.distance}) —{" "}
+                    {isCancerEvent
+                      ? "The GPS activity proof submission deadline for the National Cancer Awareness Day Challenge has concluded."
+                      : `Upload your completed run proof before the submission window closes so your verified rank appears when ${eventName || "the leaderboard"} reveals on ${revealLabel}.`}
                   </p>
                 </div>
               </div>
               <Link
                 href="/dashboard"
-                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-slate-700/80 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-300 shadow-md transition hover:bg-slate-600 shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#ff4b26] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-md transition hover:brightness-110 shrink-0"
               >
-                <span>View Dashboard</span>
+                <span>{isCancerEvent ? "View Dashboard" : "Submit Proof"}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -211,7 +216,7 @@ export function LeaderboardCountdown({
             <Trophy className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
             <div>
               <h4 className="font-bold text-[#fbe9d0] uppercase tracking-wider text-[11px]">Podium Honours</h4>
-              <p className="text-[#90aead] text-[11px] mt-0.5">Top 3 overall category finishers announced live at 12:00 PM.</p>
+              <p className="text-[#90aead] text-[11px] mt-0.5">Top 3 overall category finishers announced live on {revealLabel}.</p>
             </div>
           </div>
 
