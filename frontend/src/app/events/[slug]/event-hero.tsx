@@ -182,7 +182,7 @@ export function EventHero({ event, isPast }: { event: PublicEvent; isPast: boole
               <span className="text-zinc-300 font-bold uppercase tracking-wider text-[0.68rem] sm:text-xs">
                 {isPast
                   ? isKineticRun
-                    ? "SOLD OUT"
+                    ? "10–20 DEC 2026"
                     : "OFFICIAL CHALLENGE CONCLUDED"
                   : "RUN, WALK OR CYCLE"}
               </span>
@@ -314,7 +314,7 @@ export function EventHero({ event, isPast }: { event: PublicEvent; isPast: boole
                 className="mt-4 w-full max-w-xl rounded-2xl border border-rose-500/35 bg-gradient-to-b from-rose-950/40 via-[#141118]/90 to-[#0d1915]/90 p-4 sm:p-5 text-left shadow-xl"
               >
                 <div className="flex items-center justify-between gap-2 text-xs font-black uppercase tracking-wider">
-                  <span className="text-rose-300">🔒 Registration Closed · Sold Out</span>
+                  <span className="text-rose-300">🔒 Registration Closed</span>
                   <span className="rounded-full bg-rose-500/20 border border-rose-500/40 px-2.5 py-0.5 text-[0.68rem] text-rose-200 font-mono">
                     100% Slots Booked
                   </span>

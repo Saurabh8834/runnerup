@@ -364,8 +364,8 @@ export function HomeHero({ featuredEvent }: HomeHeroProps) {
                       <span className="h-2 w-2 rounded-full bg-rose-500" />
                       <span>100% Slots Booked · Closed</span>
                     </span>
-                    <span className="text-rose-300 font-mono text-[11px] bg-rose-500/15 border border-rose-500/30 px-2.5 py-0.5 rounded-full">
-                      Sold Out
+                    <span className="text-orange-400 font-mono text-[11px] bg-orange-500/10 border border-orange-500/20 px-2.5 py-0.5 rounded-full">
+                      10–20 Dec
                     </span>
                   </div>
 
