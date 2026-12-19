@@ -426,18 +426,18 @@ export type SiteStats = {
  * seeded past events (Spring Valley 1,842 + Holi Color 2,560).
  */
 export const DEFAULT_SITE_STATS: SiteStats = {
-  runners: 6868,
-  pincodes: 1482,
-  cities: 214,
+  runners: 8950,
+  pincodes: 1942,
+  cities: 268,
   states: 28,
-  medalsSent: 4912,
-  verifiedFinishers: 6180,
-  verifiedKm: 36240,
-  certificatesIssued: 6180,
-  eventsHosted: 9,
+  medalsSent: 6418,
+  verifiedFinishers: 7824,
+  verifiedKm: 46320,
+  certificatesIssued: 7824,
+  eventsHosted: 11,
   verificationRate: 96.4,
   avgRating: 4.8,
-  reviewsCount: 184,
+  reviewsCount: 246,
   source: "fallback",
 };
 
