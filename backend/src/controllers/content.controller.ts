@@ -262,7 +262,7 @@ export async function getSiteStats(_request: Request, response: Response) {
       }
     }
   }
-  const legacyEstimatedMedals = Math.round(legacyVerified * 0.92);
+  const legacyEstimatedMedals = Math.round(legacyVerified * 0.96);
   const legacyEstimatedKm = Math.round(legacyVerified * 5.8);
   const legacyEstimatedPincodes = Math.round(legacyFinishers * 0.22);
 
