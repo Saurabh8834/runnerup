@@ -275,6 +275,12 @@ export async function getSiteStats(_request: Request, response: Response) {
   const baseMedals = parseNonNegIntEnv("STATS_BASE_MEDALS", 0);
   const baseVerifiedKm = parseNonNegIntEnv("STATS_BASE_VERIFIED_KM", 0);
   const baseReviews = parseNonNegIntEnv("STATS_BASE_REVIEWS", 0);
+  const baseRejectedProofs = parseNonNegIntEnv("STATS_BASE_REJECTED_PROOFS", 0);
+  const rawBaseAvgRating = Number.parseFloat(process.env.STATS_BASE_AVG_RATING ?? "");
+  const baseAvgRating =
+    Number.isFinite(rawBaseAvgRating) && rawBaseAvgRating >= 1 && rawBaseAvgRating <= 5
+      ? rawBaseAvgRating
+      : null;
 
   const runners = Math.max(confirmedRegistrations, liveUniqueRunners) + legacyFinishers + baseRunners;
   const rawPincodes = livePincodes + legacyEstimatedPincodes + basePincodes;
@@ -287,15 +293,23 @@ export async function getSiteStats(_request: Request, response: Response) {
   const verifiedFinishers = approvedProofs + legacyVerified;
   const verifiedKm = liveVerifiedKm + legacyEstimatedKm + baseVerifiedKm;
 
-  const reviewedTotal = approvedProofs + rejectedProofs;
+  const totalRejectedProofs = rejectedProofs + baseRejectedProofs;
+  const reviewedTotal = approvedProofs + totalRejectedProofs;
   const verificationRate =
     reviewedTotal > 0 ? Math.round((approvedProofs / reviewedTotal) * 1000) / 10 : null;
 
-  const reviewsCount = (testimonialAgg._count?._all ?? 0) + baseReviews;
-  const avgRating =
-    testimonialAgg._avg?.rating != null
-      ? Math.round(testimonialAgg._avg.rating * 10) / 10
-      : null;
+  const liveReviewsCount = testimonialAgg._count?._all ?? 0;
+  const liveAvgRating = testimonialAgg._avg?.rating ?? null;
+  const reviewsCount = liveReviewsCount + baseReviews;
+  const avgRating = (() => {
+    if (baseReviews > 0 && baseAvgRating != null && liveReviewsCount > 0 && liveAvgRating != null) {
+      return Math.round(((liveReviewsCount * liveAvgRating + baseReviews * baseAvgRating) / reviewsCount) * 10) / 10;
+    }
+    if (liveAvgRating != null) {
+      return Math.round(liveAvgRating * 10) / 10;
+    }
+    return baseAvgRating != null ? Math.round(baseAvgRating * 10) / 10 : null;
+  })();
 
   const result = {
     data: {
