@@ -71,6 +71,7 @@ type RegisterEventOption = {
   amount: string;
   priceInPaise?: number;
   couponCode?: string | null;
+  showCouponOnCard?: boolean;
   distances: string[];
   activityTypes?: string[];
 };
@@ -101,6 +102,7 @@ const fallbackEvents: RegisterEventOption[] = [
           amount: "₹499",
           priceInPaise: 49900,
           couponCode: "FARMERS50",
+          showCouponOnCard: false,
           distances: ["1.5 km", "3 km", "5 km", "10 km", "21 km"],
           activityTypes: ["running", "cycling", "walking"],
         },
@@ -435,6 +437,7 @@ function PaymentRegistrationFormInner() {
           distances: string[];
           priceInPaise: number;
           couponCode?: string | null;
+          showCouponOnCard?: boolean;
           registrationOpen?: boolean;
         }>;
 
@@ -464,6 +467,7 @@ function PaymentRegistrationFormInner() {
               amount: `₹${Math.round(row.priceInPaise / 100)}`,
               priceInPaise: row.priceInPaise,
               couponCode: row.couponCode ?? null,
+              showCouponOnCard: Boolean(row.showCouponOnCard),
               distances: row.distances?.length ? row.distances : ["5 km"],
               activityTypes: Array.from(actSet),
             };
@@ -1877,7 +1881,7 @@ function PaymentRegistrationFormInner() {
                     </div>
                   ) : (
                     <div className="space-y-2.5">
-                      {promoCode ? (
+                      {promoCode && activeEvent?.showCouponOnCard ? (
                         <div>
                           <button
                             type="button"
@@ -1891,7 +1895,7 @@ function PaymentRegistrationFormInner() {
                           >
                             <Tag className="h-3.5 w-3.5 text-emerald-400" />
                             <span className="font-bold tracking-wider">{promoCode}</span>
-                            <span className="text-[11px] text-emerald-400 font-sans font-semibold">· Tap to apply 10% OFF (₹50 OFF · Final ₹449)</span>
+                            <span className="text-[11px] text-emerald-400 font-sans font-semibold">· Tap to apply</span>
                           </button>
                         </div>
                       ) : null}
