@@ -43,8 +43,8 @@ export async function resolveCouponDiscount(
     return { valid: false, code, discountPaise: 0, message: "Please enter a coupon code" };
   }
 
-  // Event-specific restriction: FARMERS50 valid exclusively for Farmers Day Virtual Challenge 2026
-  if (code === "FARMERS50") {
+  // Event-specific restriction: FARMERS50, SHIVA50 & MONISH50 valid exclusively for Farmers Day Virtual Challenge 2026
+  if (code === "FARMERS50" || code === "SHIVA50" || code === "MONISH50") {
     const isFarmers =
       Boolean(event.slug && event.slug.toLowerCase().includes("farmer")) ||
       Boolean(event.title && event.title.toLowerCase().includes("farmer"));
@@ -54,7 +54,7 @@ export async function resolveCouponDiscount(
         valid: false,
         code,
         discountPaise: 0,
-        message: "Coupon FARMERS50 is valid exclusively for the Farmers Day Virtual Challenge 2026.",
+        message: `Coupon ${code} is valid exclusively for the Farmers Day Virtual Challenge 2026.`,
       };
     }
   }
