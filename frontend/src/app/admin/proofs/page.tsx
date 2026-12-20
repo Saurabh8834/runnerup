@@ -10,6 +10,7 @@ import { ResilientProofImage } from "../../components/resilient-proof-image";
 import { AdminEmpty, AdminPageHeader, CustomerStatusDot } from "../ui";
 import { AdminEventScopeBar, EventScopeItem } from "../admin-event-scope";
 import { useAdminEventScope } from "../admin-event-context";
+import { ActivityTypeBadge } from "../activity-badge";
 import {
   CheckCircle,
   XCircle,
@@ -391,6 +392,7 @@ type ProofRow = {
   id: string;
   bibNumber: string;
   distance: string;
+  activityType?: string | null;
   finishTimeSeconds: number | null;
   registeredAt: string;
   proofStatus?: string;
@@ -1080,6 +1082,7 @@ export default function AdminProofsPage() {
                           <span className="badge badge-sage font-bold">
                             {row.distance}
                           </span>
+                          <ActivityTypeBadge activityType={row.activityType} />
 
                           {/* Status Badge */}
                           {currentStatus === "APPROVED" ? (

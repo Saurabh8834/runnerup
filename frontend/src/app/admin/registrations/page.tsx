@@ -9,11 +9,13 @@ import { AdminPageHeader, CustomerStatusDot, AdminPagination } from "../ui";
 import { AdminEventScopeBar, EventScopeItem } from "../admin-event-scope";
 import { useAdminEventScope } from "../admin-event-context";
 import { TRAFFIC_CHANNEL_META, TRAFFIC_CHANNEL_ORDER, TrafficSourceBadge, TrafficSourceFields } from "../traffic-badge";
+import { ActivityTypeBadge } from "../activity-badge";
 
 type Row = TrafficSourceFields & {
   id: string;
   bibNumber: string;
   distance: string;
+  activityType?: string | null;
   status: string;
   proofStatus: string;
   registeredAt: string;
@@ -379,7 +381,7 @@ export default function AdminRegistrationsPage() {
         <table className="table-clean min-w-[840px]">
           <thead>
             <tr>
-              {["Bib", "Customer / Runner", "Event", "Distance", "Source", "Status", "Proof", "Payment", "Registered", "Actions"].map(
+              {["Bib", "Customer / Runner", "Event", "Distance / Category", "Source", "Status", "Proof", "Payment", "Registered", "Actions"].map(
                 (h) => (
                   <th key={h || "actions"}>{h}</th>
                 ),
@@ -404,7 +406,12 @@ export default function AdminRegistrationsPage() {
                     <div className="text-xs font-normal text-[var(--muted)] pl-4.5">{row.user.email}</div>
                   </td>
                   <td>{row.event.title}</td>
-                  <td>{row.distance}</td>
+                  <td>
+                    <div className="flex flex-col items-start gap-1">
+                      <span className="font-medium">{row.distance}</span>
+                      <ActivityTypeBadge activityType={row.activityType} compact />
+                    </div>
+                  </td>
                   <td>
                     <TrafficSourceBadge compact showDetails source={row} />
                   </td>

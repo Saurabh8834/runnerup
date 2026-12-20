@@ -34,6 +34,7 @@ import { ResilientProofImage } from "../../components/resilient-proof-image";
 import { AdminEmpty, AdminPageHeader, AdminPagination } from "../ui";
 import { AdminEventScopeBar, EventScopeItem } from "../admin-event-scope";
 import { useAdminEventScope } from "../admin-event-context";
+import { ActivityTypeBadge } from "../activity-badge";
 
 type DispatchItem = {
   id: string; // registration id
@@ -724,9 +725,12 @@ export default function AdminMedalDispatchPage() {
                       {/* Event & Distance */}
                       <td className="px-3 py-3.5 text-xs">
                         <p className="font-medium text-(--foreground)">{row.event.title}</p>
-                        <span className="inline-block rounded-full bg-(--panel-soft) px-2 py-0.5 text-[0.65rem] font-bold uppercase text-(--sage)">
-                          {row.distance}
-                        </span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                          <span className="inline-block rounded-full bg-(--panel-soft) px-2 py-0.5 text-[0.65rem] font-bold uppercase text-(--sage)">
+                            {row.distance}
+                          </span>
+                          <ActivityTypeBadge activityType={row.activityType} compact />
+                        </div>
                       </td>
 
                       {/* Delivery Partner & Tracking ID (AWB) */}
@@ -904,8 +908,9 @@ export default function AdminMedalDispatchPage() {
                   <h2 className="text-lg font-bold text-(--foreground)">
                     {activeItem.shippingName || activeItem.user.name}
                   </h2>
-                  <p className="text-xs font-mono text-(--muted)">
-                    BIB: {activeItem.bibNumber} · {activeItem.distance}
+                  <p className="text-xs font-mono text-(--muted) flex flex-wrap items-center gap-1.5 mt-0.5">
+                    <span>BIB: {activeItem.bibNumber} · {activeItem.distance}</span>
+                    <ActivityTypeBadge activityType={activeItem.activityType} compact />
                   </p>
                 </div>
                 <button
@@ -1056,10 +1061,13 @@ export default function AdminMedalDispatchPage() {
 
                   <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <p className="text-[0.65rem] text-(--muted)">Challenge Distance</p>
-                      <p className="font-bold text-(--foreground)">
-                        {activeItem.distance}
-                      </p>
+                      <p className="text-[0.65rem] text-(--muted)">Challenge Distance &amp; Category</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-(--foreground)">
+                          {activeItem.distance}
+                        </span>
+                        <ActivityTypeBadge activityType={activeItem.activityType} compact />
+                      </div>
                     </div>
                     <div>
                       <p className="text-[0.65rem] text-(--muted)">Source App</p>

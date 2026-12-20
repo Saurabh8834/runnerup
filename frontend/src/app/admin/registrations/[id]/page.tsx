@@ -9,11 +9,13 @@ import { adminFetch, formatDateTime, formatInrFromPaise, getFastAdminToken } fro
 import { optimizeCloudinaryUrl } from "../../../../lib/cloudinary";
 import { ResilientProofImage } from "../../../components/resilient-proof-image";
 import { AdminBackLink, AdminPageHeader, AdminPanel } from "../../ui";
+import { ActivityTypeBadge, resolveActivityType } from "../../activity-badge";
 
 type RegistrationDetail = {
   id: string;
   bibNumber: string;
   distance: string;
+  activityType?: string | null;
   status: string;
   proofStatus: string;
   finishTimeSeconds: number | null;
@@ -149,7 +151,7 @@ export default function AdminRegistrationDetailPage() {
       <AdminPageHeader
         kicker="Registration"
         title={data.bibNumber}
-        description={`${data.user.name} · ${data.event.title} · ${data.distance}`}
+        description={`${data.user.name} · ${data.event.title} · ${data.distance} · ${resolveActivityType(data.activityType).label}`}
         actions={
           <div className="flex items-center gap-2">
             {data.status === "PENDING_PAYMENT" ? (
@@ -200,6 +202,13 @@ export default function AdminRegistrationDetailPage() {
               {data.shippingCity}, {data.shippingState} {data.shippingPincode}
               <br />
               {data.shippingPhone}
+            </p>
+            <p className="flex flex-wrap items-center gap-2 text-xs">
+              <span>Category:</span>
+              <ActivityTypeBadge activityType={data.activityType} compact />
+              <span className="font-semibold" style={{ color: "var(--foreground)" }}>
+                {data.distance}
+              </span>
             </p>
             <p className="text-xs">Registered {formatDateTime(data.registeredAt)}</p>
           </div>

@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { adminFetch, formatDateTime, formatInrFromPaise, getFastAdminToken } from "../../../../lib/admin-api";
 import { AdminBackLink, AdminEmpty, AdminPageHeader, AdminPanel, CustomerStatusDot } from "../../ui";
+import { ActivityTypeBadge } from "../../activity-badge";
 
 type UserDetail = {
   id: string;
@@ -20,6 +21,7 @@ type UserDetail = {
     id: string;
     bibNumber: string;
     distance: string;
+    activityType?: string | null;
     status: string;
     proofStatus: string;
     registeredAt: string;
@@ -171,6 +173,7 @@ export default function AdminUserDetailPage() {
                             {reg.distance}
                           </span>
                         ) : null}
+                        <ActivityTypeBadge activityType={reg.activityType} compact />
                       </div>
                       <div className="sub">
                         {reg.bibNumber} · {reg.status} · proof {reg.proofStatus}

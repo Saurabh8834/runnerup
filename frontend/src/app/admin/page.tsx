@@ -29,6 +29,7 @@ import { AdminEmpty, AdminPageHeader, AdminPanel, AdminStat, CustomerStatusDot }
 import { AdminEventScopeBar } from "./admin-event-scope";
 import { useAdminEventScope } from "./admin-event-context";
 import { TRAFFIC_CHANNEL_META, TRAFFIC_CHANNEL_ORDER, TrafficSourceBadge, TrafficSourceFields } from "./traffic-badge";
+import { ActivityTypeBadge } from "./activity-badge";
 
 type EventBreakdown = {
   eventId: string;
@@ -98,6 +99,7 @@ type Overview = {
       id: string;
       bibNumber: string;
       distance: string;
+      activityType?: string | null;
       status: string;
       registeredAt: string;
       user: { name: string; email: string };
@@ -1561,6 +1563,7 @@ export default function AdminOverviewPage() {
                     </div>
                     <div className="sub pl-4.5 flex flex-wrap items-center gap-1.5">
                       <span>{row.event.title} · {row.distance} · {row.bibNumber}</span>
+                      <ActivityTypeBadge activityType={row.activityType} compact />
                       <TrafficSourceBadge compact source={row} />
                     </div>
                   </div>
