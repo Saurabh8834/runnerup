@@ -175,10 +175,9 @@ export function EventRewards({ event }: { event?: PublicEvent }) {
     {
       ...defaultItems[2],
       title: isKinetic || isFarmersDay ? "Premium Hoodie" : "Podium T-Shirt",
-      desc: isKinetic
-        ? "Exclusive premium heavyweight hoodie awarded to top 3 podium finishers — eligible across all distances in the Running category only."
-        : isFarmersDay
-          ? "Exclusive premium heavyweight hoodie awarded to top 3 podium finishers."
+      desc:
+        isKinetic || isFarmersDay
+          ? "Exclusive premium heavyweight hoodie awarded to top 3 podium finishers — eligible across all distances in the Running category only."
           : defaultItems[2].desc,
     },
     ...defaultItems.slice(3),
