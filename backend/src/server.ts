@@ -7,6 +7,7 @@ const server = app.listen(env.port, "0.0.0.0", () => {
   logger.info(`RunnerUp API listening on port ${env.port}`, {
     port: env.port,
     env: env.nodeEnv,
+    kineticAssetsReleased: env.kineticAssetsReleased,
   });
 
   // Warm up and verify Prisma database connection on launch
