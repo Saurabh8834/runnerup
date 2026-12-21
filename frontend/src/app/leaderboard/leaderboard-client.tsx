@@ -428,6 +428,9 @@ export function LeaderboardClient({
         return norm !== "1.5km" && norm !== "3km" && norm !== "10km";
       });
     }
+    if (selectedActivity === "walking") {
+      return base.filter((d) => d.toLowerCase().replace(/\s+/g, "") !== "21km");
+    }
     return base;
   }, [availableDistances, events, selectedSlug, selectedActivity]);
 
@@ -551,10 +554,9 @@ export function LeaderboardClient({
     }
 
     const adminParam = isAdminDemo ? `&admin=true` : "";
-    const distClean = (selectedDistance || "3 km").toLowerCase().trim();
-    const distQuery = selectedDistance
-      ? `?distance=${encodeURIComponent(selectedDistance)}${adminParam}`
-      : (isAdminDemo ? `?admin=true` : "");
+    const effectiveDistance = activeTab === "participants" ? "all" : (selectedDistance || "3 km");
+    const distClean = effectiveDistance.toLowerCase().trim();
+    const distQuery = `?distance=${encodeURIComponent(effectiveDistance)}${adminParam}`;
 
     const cacheKey1 = `${selectedSlug}${distQuery}`;
     const cacheKey2 = `${selectedSlug}:${distClean}`;
@@ -685,7 +687,7 @@ export function LeaderboardClient({
       }
     }
     setLoading(false);
-  }, [selectedDistance, selectedSlug, isAdminDemo]);
+  }, [activeTab, selectedDistance, selectedSlug, isAdminDemo]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -754,15 +756,16 @@ export function LeaderboardClient({
   }, [activityEntries, searchQuery]);
 
   const filteredParticipants = useMemo(() => {
-    if (!searchQuery.trim()) return activityParticipants;
+    const baseList = activeTab === "participants" ? participants : activityParticipants;
+    if (!searchQuery.trim()) return baseList;
     const q = searchQuery.toLowerCase().trim();
-    return activityParticipants.filter(
+    return baseList.filter(
       (p) =>
         p.runnerName.toLowerCase().includes(q) ||
         (p.bibNumber && p.bibNumber.toLowerCase().includes(q)) ||
         (p.city && p.city.toLowerCase().includes(q)),
     );
-  }, [activityParticipants, searchQuery]);
+  }, [activeTab, participants, activityParticipants, searchQuery]);
 
   // Top 3 Podium Finishers (separate per activity mode)
   const topThree = useMemo(() => {
@@ -835,7 +838,8 @@ export function LeaderboardClient({
           <div className="mb-8 rounded-2xl border border-white/10 bg-[#0d141d]/95 p-4 sm:p-5 backdrop-blur-xl shadow-2xl">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 
-              {/* Category Selection Pills */}
+              {/* Category Selection Pills (hidden in Event Roster — shows all participants) */}
+              {activeTab !== "participants" ? (
               <div className="flex-1">
                 <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <Ruler className="h-3.5 w-3.5 text-[#ff4b26]" /> Choose Distance Category:
@@ -868,6 +872,16 @@ export function LeaderboardClient({
                   })}
                 </div>
               </div>
+              ) : (
+                <div className="flex-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5 text-[#ff4b26]" /> Complete Event Roster
+                  </p>
+                  <p className="mt-1 text-xs text-slate-300">
+                    Showing all verified participants across every distance and activity category.
+                  </p>
+                </div>
+              )}
 
               {/* Event Select & Instant Search Input */}
               <div className="flex flex-wrap items-center gap-2.5 pt-2 lg:pt-0 lg:border-l lg:border-white/10 lg:pl-5">
@@ -917,7 +931,7 @@ export function LeaderboardClient({
 
             </div>
 
-            {showActivityTabs && (
+            {activeTab !== "participants" && showActivityTabs && (
               <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
                   Activity Category:
@@ -937,10 +951,14 @@ export function LeaderboardClient({
                       onClick={() => {
                         setSelectedActivity(mode.key);
                         setSearchQuery("");
+                        const norm = selectedDistance.toLowerCase().replace(/\s+/g, "");
                         if (mode.key === "cycling") {
-                          const norm = selectedDistance.toLowerCase().replace(/\s+/g, "");
                           if (norm === "1.5km" || norm === "3km" || norm === "10km") {
                             setSelectedDistance("21 km");
+                          }
+                        } else if (mode.key === "walking") {
+                          if (norm === "21km") {
+                            setSelectedDistance("5 km");
                           }
                         }
                       }}
