@@ -647,14 +647,8 @@ export function DashboardClient() {
         return false;
       }
       if (isKinetic) {
-        return (
-          isKineticAssetsUnlocked() &&
-          (r.proofStatus === "APPROVED" ||
-            r.proofUpload?.status === "APPROVED" ||
-            Boolean(r.certificate) ||
-            Boolean(r.medalDelivery?.trackingNumber) ||
-            r.status === "COMPLETED")
-        );
+        const isPaid = r.payment?.status === "PAID" || r.status === "CONFIRMED" || r.status === "COMPLETED";
+        return isKineticAssetsUnlocked() && isPaid;
       }
 
       // Concluded IAF event: confirmed/paid runners have trophies/certificates/medal tracking
@@ -1232,8 +1226,11 @@ export function DashboardClient() {
                   const isProofSubmitted = reg.proofStatus === "SUBMITTED";
                   const isVerified = reg.proofStatus === "APPROVED" || reg.proofUpload?.status === "APPROVED";
                   const isProofRejected = reg.proofStatus === "REJECTED";
-                  // Certificates are ready for concluded challenges (IAF and Cancer challenge); Kinetic unlocks only after 21 Dec 6 PM IST + admin release
-                  const isCertReady = (((isIafEvent || isCancerEvent) || (isKineticEvent && isKineticAssetsUnlocked())) && isPaid && (isVerified || Boolean(reg.certificate)));
+                  // Certificates & bibs are ready for ALL paid Kinetic Run runners once unlocked; IAF & Cancer keep proof/cert gating
+                  const isCertReady =
+                    isPaid &&
+                    ((isKineticEvent && isKineticAssetsUnlocked()) ||
+                      ((isIafEvent || isCancerEvent) && (isVerified || Boolean(reg.certificate))));
                   const isMedalDispatched = Boolean(reg.medalDelivery && (reg.medalDelivery.status === "DISPATCHED" || reg.medalDelivery.status === "DELIVERED"));
                   const formOpen = proofRegId === reg.id;
 
@@ -1605,8 +1602,8 @@ export function DashboardClient() {
                             Leaderboard <Trophy className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-400" />
                           </Link>
 
-                          {/* Concluded IAF, Cancer & unlocked Kinetic challenge participants can download certificate/bib */}
-                          {isPaid && (isIafEvent || isCancerEvent || (isKineticEvent && isKineticAssetsUnlocked())) && (isVerified || reg.proofStatus === "APPROVED" || Boolean(reg.certificate)) && (
+                          {/* All paid Kinetic runners (once unlocked) + concluded IAF/Cancer approved finishers can download certificate/bib */}
+                          {isPaid && ((isKineticEvent && isKineticAssetsUnlocked()) || ((isIafEvent || isCancerEvent) && (isVerified || reg.proofStatus === "APPROVED" || Boolean(reg.certificate)))) && (
                             <div className="inline-flex items-center gap-1.5 sm:gap-2">
                               <button
                                 onClick={() => handleDownloadBib(reg)}
