@@ -389,6 +389,8 @@ export function LeaderboardClient({
     return Date.now() >= targetRevealTime;
   });
 
+  const [selectedActivity, setSelectedActivity] = useState<"running" | "walking" | "cycling">("running");
+
   useEffect(() => {
     if (isAdminDemo || !isKineticEvent) {
       setIsRevealed(true);
@@ -687,37 +689,77 @@ export function LeaderboardClient({
     return () => window.clearTimeout(timer);
   }, [loadLeaderboard]);
 
-  // Filtered entries based on search (all approved participants ranked by distance)
+  // Activity mode breakdown (running / walking / cycling)
+  const normalizeActivity = (raw?: string): "running" | "walking" | "cycling" => {
+    const v = (raw || "running").toLowerCase().trim();
+    if (v.includes("cycl") || v.includes("bike") || v.includes("ride")) return "cycling";
+    if (v.includes("walk")) return "walking";
+    return "running";
+  };
+
+  const activityCounts = useMemo(() => {
+    const counts = { running: 0, walking: 0, cycling: 0 };
+    for (const e of entries) {
+      counts[normalizeActivity(e.activityType)]++;
+    }
+    return counts;
+  }, [entries]);
+
+  const showActivityTabs =
+    isKineticEvent || activityCounts.walking > 0 || activityCounts.cycling > 0;
+
+  const activityEntries = useMemo(() => {
+    if (!showActivityTabs) return entries;
+    const filtered = entries.filter(
+      (e) => normalizeActivity(e.activityType) === selectedActivity,
+    );
+    return filtered
+      .slice()
+      .sort((a, b) => (a.finishTimeSeconds ?? 999999) - (b.finishTimeSeconds ?? 999999))
+      .map((row, idx) => ({
+        ...row,
+        rank: idx + 1,
+      }));
+  }, [entries, selectedActivity, showActivityTabs]);
+
+  const activityParticipants = useMemo(() => {
+    if (!showActivityTabs) return participants;
+    return participants.filter(
+      (p) => normalizeActivity(p.activityType) === selectedActivity,
+    );
+  }, [participants, selectedActivity, showActivityTabs]);
+
+  // Filtered entries based on search (all approved participants ranked by distance & activity)
   const filteredEntries = useMemo(() => {
-    if (!searchQuery.trim()) return entries;
+    if (!searchQuery.trim()) return activityEntries;
     const q = searchQuery.toLowerCase().trim();
-    return entries.filter(
+    return activityEntries.filter(
       (e) =>
         e.runnerName.toLowerCase().includes(q) ||
         (e.bibNumber && e.bibNumber.toLowerCase().includes(q)) ||
         (e.city && e.city.toLowerCase().includes(q)),
     );
-  }, [entries, searchQuery]);
+  }, [activityEntries, searchQuery]);
 
   const filteredParticipants = useMemo(() => {
-    if (!searchQuery.trim()) return participants;
+    if (!searchQuery.trim()) return activityParticipants;
     const q = searchQuery.toLowerCase().trim();
-    return participants.filter(
+    return activityParticipants.filter(
       (p) =>
         p.runnerName.toLowerCase().includes(q) ||
         (p.bibNumber && p.bibNumber.toLowerCase().includes(q)) ||
         (p.city && p.city.toLowerCase().includes(q)),
     );
-  }, [participants, searchQuery]);
+  }, [activityParticipants, searchQuery]);
 
-  // Top 3 Podium Runners
+  // Top 3 Podium Finishers (separate per activity mode)
   const topThree = useMemo(() => {
     return {
-      first: entries[0] || null,
-      second: entries[1] || null,
-      third: entries[2] || null,
+      first: activityEntries[0] || null,
+      second: activityEntries[1] || null,
+      third: activityEntries[2] || null,
     };
-  }, [entries]);
+  }, [activityEntries]);
 
   // User's own entry / standing on the board (Strict Event Isolation)
   const userStanding = useMemo(() => {
@@ -729,7 +771,7 @@ export function LeaderboardClient({
     }
 
     // Match strictly by user's Clerk ID or bibNumber associated with the user's registration in THIS event
-    const matchingRank = entries.find(
+    const matchingRank = activityEntries.find(
       (e) =>
         (currentClerkId && e.clerkId === currentClerkId) ||
         userRegistrations.some(
@@ -748,7 +790,7 @@ export function LeaderboardClient({
       currentDistanceReg: userRegForEvent || null,
       otherDistanceReg: otherDistanceReg || null,
     };
-  }, [currentClerkId, entries, isSignedIn, selectedDistance, userRegistrations]);
+  }, [activityEntries, currentClerkId, isSignedIn, selectedDistance, userRegistrations]);
 
   return (
     <div className="min-w-0">
@@ -824,6 +866,7 @@ export function LeaderboardClient({
                     value={selectedSlug}
                     onChange={(e) => {
                       setSelectedSlug(e.target.value);
+                      setSelectedActivity("running");
                       setSearchQuery("");
                     }}
                   >
@@ -861,6 +904,47 @@ export function LeaderboardClient({
               </div>
 
             </div>
+
+            {showActivityTabs && (
+              <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                  Activity Category:
+                </span>
+                {(
+                  [
+                    { key: "running", label: "Running", count: activityCounts.running },
+                    { key: "walking", label: "Walking", count: activityCounts.walking },
+                    { key: "cycling", label: "Cycling", count: activityCounts.cycling },
+                  ] as const
+                ).map((mode) => {
+                  const isActive = selectedActivity === mode.key;
+                  return (
+                    <button
+                      key={mode.key}
+                      type="button"
+                      onClick={() => {
+                        setSelectedActivity(mode.key);
+                        setSearchQuery("");
+                      }}
+                      className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer select-none ${
+                        isActive
+                          ? "bg-gradient-to-r from-amber-500 to-[#ff4b26] text-slate-950 shadow-lg shadow-amber-500/25 border border-amber-400"
+                          : "border border-white/10 bg-white/5 text-slate-300 hover:border-white/20 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <span>{mode.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[0.62rem] font-mono font-bold ${
+                          isActive ? "bg-black/20 text-slate-950" : "bg-white/10 text-slate-300"
+                        }`}
+                      >
+                        {mode.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Dual Tab Switcher & GPS Badge */}
@@ -1033,6 +1117,7 @@ export function LeaderboardClient({
                         <div className="border-b border-[#90aead]/20 bg-[#f4ede1]/80 px-5 sm:px-6 py-4 flex items-center justify-between">
                           <h3 className="font-display font-black text-sm sm:text-base uppercase tracking-tight text-[#14242a]">
                             All Verified Finishers · {selectedDistance}
+                            {showActivityTabs ? ` · ${selectedActivity}` : ""}
                           </h3>
                           <span className="text-xs font-mono font-bold text-[#874f41]">
                             Official Verified Standings
