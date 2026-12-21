@@ -408,16 +408,28 @@ export function LeaderboardClient({
     return () => clearInterval(checkTimer);
   }, [targetRevealTime, isKineticEvent, isAdminDemo]);
 
-  // Sync available distances when event changes
+  // Sync available distances when event or activity changes
   const distanceOptions = useMemo(() => {
+    let base: string[];
     if (selectedSlug.includes("cancer")) {
-      return ["1.5 km", "3 km", "5 km", "10 km", "21 km"];
+      base = ["1.5 km", "3 km", "5 km", "10 km", "21 km"];
+    } else if (availableDistances.length > 0) {
+      base = availableDistances;
+    } else {
+      const currentEv = events.find((e) => e.slug === selectedSlug);
+      base = currentEv?.distances?.length
+        ? currentEv.distances
+        : ["1.5 km", "1.6 km", "3 km", "5 km", "10 km", "21 km"];
     }
-    if (availableDistances.length > 0) return availableDistances;
-    const currentEv = events.find((e) => e.slug === selectedSlug);
-    if (currentEv?.distances?.length) return currentEv.distances;
-    return ["1.5 km", "1.6 km", "3 km", "5 km", "10 km", "21 km"];
-  }, [availableDistances, events, selectedSlug]);
+
+    if (selectedActivity === "cycling") {
+      return base.filter((d) => {
+        const norm = d.toLowerCase().replace(/\s+/g, "");
+        return norm !== "1.5km" && norm !== "3km" && norm !== "10km";
+      });
+    }
+    return base;
+  }, [availableDistances, events, selectedSlug, selectedActivity]);
 
   // Load list of events from backend
   const loadEvents = useCallback(async () => {
@@ -925,6 +937,12 @@ export function LeaderboardClient({
                       onClick={() => {
                         setSelectedActivity(mode.key);
                         setSearchQuery("");
+                        if (mode.key === "cycling") {
+                          const norm = selectedDistance.toLowerCase().replace(/\s+/g, "");
+                          if (norm === "1.5km" || norm === "3km" || norm === "10km") {
+                            setSelectedDistance("21 km");
+                          }
+                        }
                       }}
                       className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer select-none ${
                         isActive
