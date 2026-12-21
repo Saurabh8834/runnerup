@@ -273,6 +273,32 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
           <>
             <EventHero event={event} isPast />
 
+            {isKinetic && (
+              <>
+                <EventQuickNav />
+                <EventOverview event={event} />
+                <EventRewards event={event} />
+                <EventHow event={event} />
+                <EventGuideHub event={event} />
+                <section id="faq" className="section scroll-mt-24 border-b border-(--line)">
+                  <div className="container-page">
+                    <SectionHeader
+                      eyebrow="Questions"
+                      title={
+                        <>
+                          Everything you need to <span className="text-gradient-premium">know</span>
+                        </>
+                      }
+                      lead="If it's not covered here, our team is one WhatsApp message away."
+                    />
+                    <div className="mt-10 sm:mt-14">
+                      <EventFaq event={event} />
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
+
             {/* Next Live Event Banner: Farmers Day Virtual Challenge 2026 */}
             <section className="relative overflow-hidden border-b border-emerald-500/20 bg-gradient-to-b from-[#071510] via-[#0a1914] to-[#080c10] py-10 sm:py-14">
               <div
