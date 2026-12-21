@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { renderBibCanvas, triggerCanvasDownload } from "../../../lib/asset-canvas";
 import { sendDownloadTelemetry } from "../../../lib/track-download";
+import { isKineticAssetsUnlocked } from "../../../lib/kinetic-release";
 
 type BibData = {
   runnerName: string;
@@ -67,14 +68,14 @@ export default function DigitalBibPage() {
     bibNumber.includes("1999") ||
     searchParams.get("admin") === "true";
 
-  // Kinetic Run & Farmers Day: Strictly locked until event concludes.
-  // Cancer Run: Unlocked & Released
-  // IAF: Concluded race -> Unlocked.
-  const isLocked = (isKinetic || isFarmersDay) && !isAdminDemo;
+  // Kinetic Run: Strictly locked until 21 Dec 2026 6:00 PM IST AND explicit admin permission (no URL bypass).
+  // Farmers Day: Locked until 30 Dec 2026 unless admin demo.
+  // Cancer Run & IAF: Unlocked & Released.
+  const isLocked = (isKinetic && !isKineticAssetsUnlocked()) || (isFarmersDay && !isAdminDemo);
   const unlockDateStr = isFarmersDay
     ? "30 December 2026"
     : isKinetic
-      ? "20 December 2026"
+      ? "21 December 2026 at 6:00 PM IST"
       : "Official Release Announcement";
 
   useEffect(() => {
@@ -180,9 +181,9 @@ export default function DigitalBibPage() {
     };
   }, [bibNumber]);
 
-  // Render bib onto client-side canvas whenever data is ready
+  // Render bib onto client-side canvas whenever data is ready and unlocked
   useEffect(() => {
-    if (!data) return;
+    if (!data || isLocked) return;
     let cancelled = false;
 
     async function draw() {
@@ -224,7 +225,7 @@ export default function DigitalBibPage() {
     return () => {
       cancelled = true;
     };
-  }, [data]);
+  }, [data, isLocked, bibNumber]);
 
   async function handleDownload() {
     if (!data || isLocked) {
@@ -326,7 +327,7 @@ export default function DigitalBibPage() {
 
               <div className="rounded-2xl border border-white/10 bg-black/40 p-5 max-w-md mx-auto text-left space-y-3">
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  ⏳ <strong>Official Digital Race Bib and E-Certificate unlock automatically after the challenge concludes on {unlockDateStr}.</strong>
+                  ⏳ <strong>Official Digital Race Bib and E-Certificate unlock only after {unlockDateStr} upon official admin verification &amp; release.</strong>
                 </p>
                 <p className="text-[11px] text-slate-400 leading-relaxed">
                   Your registration is verified and your physical 3D Finisher Medal is reserved. Track and record your run, then submit proof from your Athlete Dashboard during the challenge window.

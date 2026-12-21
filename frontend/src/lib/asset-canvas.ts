@@ -122,145 +122,58 @@ export async function renderBibCanvas(data: BibRenderData): Promise<HTMLCanvasEl
       (data.positionStr.toUpperCase().startsWith("KRUN") ||
         data.positionStr.toUpperCase().startsWith("KRVC")))
   ) {
+    const baseImg = await loadImage("/kinetic-bib-clean-base.jpg?v=20261221_official_v2");
     const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 686;
+    canvas.width = 1536;
+    canvas.height = 1024;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Could not acquire 2D canvas context");
 
-    // 1. Sleek athletic background (Carbon Slate with Orange/Red Energy Angles)
-    ctx.fillStyle = "#090d12";
-    ctx.fillRect(0, 0, 1024, 686);
+    // Draw official Kinetic Run master bib base (with embedded verified Leaderboard QR)
+    ctx.drawImage(baseImg, 0, 0, 1536, 1024);
 
-    // Dynamic geometric background slashes (matching medal ribbon)
-    ctx.save();
-    ctx.fillStyle = "#ff4500";
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(240, 0);
-    ctx.lineTo(80, 686);
-    ctx.lineTo(0, 686);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#e11d48";
-    ctx.beginPath();
-    ctx.moveTo(1024, 0);
-    ctx.lineTo(820, 0);
-    ctx.lineTo(940, 686);
-    ctx.lineTo(1024, 686);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#f59e0b";
-    ctx.beginPath();
-    ctx.moveTo(240, 0);
-    ctx.lineTo(260, 0);
-    ctx.lineTo(100, 686);
-    ctx.lineTo(80, 686);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // 2. High-contrast inner bib card (White placard with orange accent line)
-    const cardX = 64, cardY = 56, cardW = 896, cardH = 574, cardR = 20;
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
-    ctx.shadowBlur = 32;
-    ctx.shadowOffsetY = 12;
-    ctx.beginPath();
-    ctx.roundRect(cardX, cardY, cardW, cardH, cardR);
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
-    ctx.strokeStyle = "#ff4500";
-    ctx.lineWidth = 6;
-    ctx.stroke();
-    ctx.restore();
-
-    // Top Card Header Bar in Carbon
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(cardX, cardY, cardW, 100, [cardR, cardR, 0, 0]);
-    ctx.fillStyle = "#0f172a";
-    ctx.fill();
-
-    // Gold/Orange trim line
-    ctx.fillStyle = "#ff4500";
-    ctx.fillRect(cardX, cardY + 96, cardW, 4);
-
-    // Event Title in Header
-    ctx.font = `bold 22px "OfficialArialBlack", "Arial Black", "Arial", sans-serif`;
+    // 1. Participant Name inside white center placard (x=768, y=514)
+    const nameClean = formatCertificateRunnerName(data.runnerName || "PARTICIPANT").toUpperCase();
+    let nameSize = 46;
+    ctx.font = `bold ${nameSize}px "Georgia", "Times New Roman", Times, serif`;
+    while (ctx.measureText(nameClean).width > 1160 && nameSize > 22) {
+      nameSize -= 1;
+      ctx.font = `bold ${nameSize}px "Georgia", "Times New Roman", Times, serif`;
+    }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText("RUNNERUP · KINETIC RUN VIRTUAL CHALLENGE 2026", 512, cardY + 38);
+    ctx.fillStyle = "#181410";
+    ctx.fillText(nameClean, 768, 514);
 
-    ctx.font = `bold 14px "Arial", sans-serif`;
-    ctx.fillStyle = "#f59e0b";
-    ctx.fillText("⚡ CHALLENGE YOUR LIMITS · GPS VERIFIED ATHLETE ⚡", 512, cardY + 70);
-    ctx.restore();
-
-    // 3. Participant Name
-    const nameClean = (data.runnerName || "PARTICIPANT").toUpperCase().trim();
-    ctx.font = `bold 42px "Times New Roman", "Georgia", serif`;
+    // 2. Giant Bib Number (KRUN-XXXX) centered inside white placard (x=768, y=622)
+    let bibDisplay = (data.positionStr || "KRUN-1001").toUpperCase().trim();
+    if (!bibDisplay.startsWith("KRUN") && !bibDisplay.startsWith("KRVC")) {
+      bibDisplay = `KRUN-${bibDisplay}`;
+    }
+    let fontSize = 114;
+    ctx.font = `900 ${fontSize}px "OfficialArialBlack", "Arial Black", "Impact", "Arial", sans-serif`;
+    while (ctx.measureText(bibDisplay).width > 1160 && fontSize > 60) {
+      fontSize -= 2;
+      ctx.font = `900 ${fontSize}px "OfficialArialBlack", "Arial Black", "Impact", "Arial", sans-serif`;
+    }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#0f172a";
-    ctx.fillText(nameClean, 512, 225);
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillText(bibDisplay, 768 + 4, 622 + 4);
+    ctx.fillStyle = "#11100d";
+    ctx.fillText(bibDisplay, 768, 622);
 
-    // 4. Distance Pill Badge
+    // 3. Dynamic Distance (x=313, y=804) & Activity (x=805, y=804) in black bar
     let distStr = (data.distance || "5 KM").toUpperCase().trim();
     if (!distStr.endsWith("KM") && !distStr.endsWith("K")) distStr += " KM";
-    ctx.save();
-    ctx.fillStyle = "#fff7ed";
-    ctx.strokeStyle = "#ea580c";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(412, 268, 200, 36, 18);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `900 16px "OfficialArialBlack", "Arial Black", "Arial", sans-serif`;
-    ctx.textAlign = "center";
+    const catStr = (data.category || "RUNNING").toUpperCase().trim();
+
+    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#ea580c";
-    ctx.fillText(distStr, 512, 287);
-    ctx.restore();
-
-    // 5. Giant Bib Number
-    const bibDisplay = (data.positionStr || "KRUN-1001").toUpperCase().trim();
-    let fontSize = 110;
-    if (bibDisplay.length > 10) fontSize = 82;
-    else if (bibDisplay.length > 8) fontSize = 95;
-
-    ctx.font = `900 ${fontSize}px "OfficialArialBlack", "Arial Black", "Impact", "Arial", sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    // Bevel stroke in fiery kinetic orange
-    ctx.strokeStyle = "#ea580c";
-    ctx.lineWidth = 6;
-    ctx.strokeText(bibDisplay, 512, 410);
-
-    // Deep midnight slate fill
-    ctx.fillStyle = "#0f172a";
-    ctx.fillText(bibDisplay, 512, 410);
-
-    // 6. Card Bottom Footer
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(cardX, cardY + cardH - 64, cardW, 64, [0, 0, cardR, cardR]);
-    ctx.fillStyle = "#f8fafc";
-    ctx.fill();
-    ctx.strokeStyle = "#e2e8f0";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    ctx.font = `bold 14px "Arial", sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#64748b";
-    ctx.fillText("OFFICIAL DIGITAL RACE BIB · WWW.RUNNERUP.IN", 512, cardY + cardH - 32);
-    ctx.restore();
+    ctx.fillStyle = "#fbbf24";
+    ctx.font = `900 36px "OfficialArialBlack", "Arial Black", "Arial", sans-serif`;
+    ctx.fillText(distStr, 249, 804);
+    ctx.fillText(catStr, 697, 804);
 
     return canvas;
   }
@@ -375,112 +288,59 @@ export async function renderCertCanvas(data: CertRenderData): Promise<HTMLCanvas
   await ensureCanvasFonts();
 
   if (data.isKineticEvent) {
+    const baseImg = await loadImage("/kinetic-cert-clean-base.jpg?v=20261216_v1");
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
-    canvas.height = 682;
+    canvas.height = 683;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Could not acquire 2D canvas context");
 
-    // Clean premium athletic parchment / ivory canvas
-    ctx.fillStyle = "#fafaf9";
-    ctx.fillRect(0, 0, 1024, 682);
+    // Draw pristine Kinetic Run master base (including embedded Leaderboard QR at bottom-right)
+    ctx.drawImage(baseImg, 0, 0, 1024, 683);
 
-    // Ornate multi-tone border
-    ctx.save();
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 8;
-    ctx.strokeRect(24, 24, 976, 634);
+    // 1. Participant Name: centered at (570, 360) in bold italic serif matching template aesthetic
+    const nameDisplay = formatCertificateRunnerName(data.runnerName);
+    let nameSize = 46;
+    ctx.font = `italic bold ${nameSize}px "Georgia", "Times New Roman", Times, serif`;
+    let measuredWidth = ctx.measureText(nameDisplay).width;
+    while (measuredWidth > 540 && nameSize > 24) {
+      nameSize -= 1;
+      ctx.font = `italic bold ${nameSize}px "Georgia", "Times New Roman", Times, serif`;
+      measuredWidth = ctx.measureText(nameDisplay).width;
+    }
 
-    ctx.strokeStyle = "#ea580c";
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(34, 34, 956, 614);
-
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(40, 40, 944, 602);
-    ctx.restore();
-
-    // Top Header: RUNNERUP
-    ctx.font = `bold 16px "OfficialArialBlack", "Arial Black", "Arial", sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#ea580c";
-    ctx.fillText("RUNNERUP · OFFICIAL FINISHER CERTIFICATE", 512, 80);
+    ctx.fillStyle = "#181410";
+    ctx.fillText(nameDisplay, 570, 360);
 
-    // Large Title
-    ctx.font = `bold 32px "Times New Roman", "Georgia", serif`;
-    ctx.fillStyle = "#0f172a";
-    ctx.fillText("KINETIC RUN VIRTUAL CHALLENGE 2026", 512, 126);
+    // 2. Three Detail Badges (Distance, Issue Date, Official Time) at y=540
+    ctx.font = `bold 17px "Segoe UI", "Arial", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#16120e";
 
-    ctx.font = `italic 15px "Georgia", serif`;
-    ctx.fillStyle = "#64748b";
-    ctx.fillText("“Challenge Your Limits · Momentum Conquered”", 512, 160);
-
-    // Thin separator
-    ctx.fillStyle = "#ea580c";
-    ctx.fillRect(412, 184, 200, 2);
-
-    // Presentation text
-    ctx.font = `bold 14px "Arial", sans-serif`;
-    ctx.fillStyle = "#94a3b8";
-    ctx.fillText("PROUDLY PRESENTED TO", 512, 220);
-
-    // Runner Name
-    const nameDisplay = formatCertificateRunnerName(data.runnerName);
-    ctx.font = `bold 48px "Georgia", "Times New Roman", serif`;
-    ctx.fillStyle = "#0f172a";
-    ctx.fillText(nameDisplay, 512, 275);
-
-    // Citation
+    // Pill 1: Distance (Center x=221, y=540)
     let distStr = (data.distance || "5 KM").toUpperCase().trim();
     if (!distStr.endsWith("KM") && !distStr.endsWith("K")) distStr += " KM";
+    else if (distStr.endsWith("K")) distStr += "M";
+    ctx.fillText(distStr, 221, 540);
 
-    ctx.font = `16px "Georgia", serif`;
-    ctx.fillStyle = "#334155";
-    ctx.fillText(`For outstanding endurance and successfully completing the verified ${distStr} challenge`, 512, 345);
-    ctx.fillText("with GPS-verified tracking, relentless determination, and spirit.", 512, 372);
+    // Pill 2: Issue Date (Center x=450, y=540)
+    const dateDisplay = (data.dateStr || "21 Dec 2026").trim();
+    ctx.fillText(dateDisplay, 450, 540);
 
-    // Three Detail Badges (Boxed)
-    const badgeY = 445;
-    const badges = [
-      { label: "CHALLENGE CATEGORY", val: data.category || "Running" },
-      { label: "ACHIEVEMENT DISTANCE", val: distStr },
-      { label: "OFFICIAL EVENT DATE", val: data.dateStr || "20 Dec 2026" },
-    ];
-
-    badges.forEach((b, i) => {
-      const bx = 160 + i * 260;
-      ctx.save();
-      ctx.fillStyle = "#f8fafc";
-      ctx.strokeStyle = "#e2e8f0";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(bx, badgeY, 200, 70, 10);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.font = `bold 11px "Arial", sans-serif`;
-      ctx.fillStyle = "#64748b";
-      ctx.textAlign = "center";
-      ctx.fillText(b.label, bx + 100, badgeY + 22);
-
-      ctx.font = `bold 18px "OfficialArialBlack", "Arial Black", "Arial", sans-serif`;
-      ctx.fillStyle = "#0f172a";
-      ctx.fillText(b.val, bx + 100, badgeY + 50);
-      ctx.restore();
-    });
-
-    // Verification Seal / Signatures at bottom
-    ctx.font = `bold 12px "Arial", sans-serif`;
-    ctx.fillStyle = "#64748b";
-    ctx.textAlign = "center";
-    ctx.fillText("GPS VERIFIED · AUTHENTIC DIGITAL RECORD", 260, 580);
-    ctx.fillText("TEAM RUNNERUP · RACE COMMITTEE", 764, 580);
-
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = `11px "Arial", sans-serif`;
-    ctx.fillText("Official Verification Seal", 260, 600);
-    ctx.fillText("Pan-India Virtual Challenge", 764, 600);
+    // Pill 3: Official Time (Center x=685, y=540)
+    let timeDisplay = (data.finishTimeStr || data.officialTime || "").trim();
+    if (!timeDisplay && data.finishTimeSeconds && Number.isFinite(data.finishTimeSeconds)) {
+      const s = Math.round(data.finishTimeSeconds);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      timeDisplay = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+    }
+    if (!timeDisplay) timeDisplay = "Verified Finisher";
+    ctx.fillText(timeDisplay, 685, 540);
 
     return canvas;
   }

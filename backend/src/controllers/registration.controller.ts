@@ -514,18 +514,27 @@ export async function submitProof(request: AuthenticatedRequest, response: Respo
     const payloadPhoneDigits = (payload.phone || "").replace(/\D/g, "");
     const payloadTen = payloadPhoneDigits.length >= 8 ? payloadPhoneDigits.slice(-10) : "";
 
+    const isPaidOrConfirmed = (reg: (typeof fallbackMatches)[number]) =>
+      reg.payment?.status === "PAID" ||
+      reg.status === "CONFIRMED" ||
+      reg.status === "COMPLETED";
+
+    const matchingFallback = fallbackMatches.filter((reg) => {
+      const regEmail = reg.user.email.trim().toLowerCase();
+      const regPhones = [reg.user.phone, reg.shippingPhone]
+        .map((p) => (p || "").replace(/\D/g, ""))
+        .filter((p) => p.length >= 8)
+        .map((p) => p.slice(-10));
+      return Boolean(
+        (payloadEmail && regEmail === payloadEmail) ||
+        (payloadTen && regPhones.includes(payloadTen)),
+      );
+    });
+
     existing =
-      fallbackMatches.find((reg) => {
-        const regEmail = reg.user.email.trim().toLowerCase();
-        const regPhones = [reg.user.phone, reg.shippingPhone]
-          .map((p) => (p || "").replace(/\D/g, ""))
-          .filter((p) => p.length >= 8)
-          .map((p) => p.slice(-10));
-        return Boolean(
-          (payloadEmail && regEmail === payloadEmail) ||
-          (payloadTen && regPhones.includes(payloadTen)),
-        );
-      }) ??
+      matchingFallback.find(isPaidOrConfirmed) ??
+      matchingFallback[0] ??
+      fallbackMatches.find(isPaidOrConfirmed) ??
       fallbackMatches[0] ??
       null;
   }
@@ -663,8 +672,11 @@ export async function submitProof(request: AuthenticatedRequest, response: Respo
     throw new ApiError(422, "Complete payment before uploading GPS proof");
   }
 
-  if (existing.proofStatus === "APPROVED" && !isAdmin) {
-    throw new ApiError(409, "Proof already approved. Contact support to re-submit.");
+  if ((existing.proofStatus === "APPROVED" || existing.proofUpload?.status === "APPROVED") && !isAdmin) {
+    throw new ApiError(
+      409,
+      "Your proof is already approved and verified. Uploading another proof is disabled.",
+    );
   }
 
   if ((!payload.finishTimeSeconds || payload.finishTimeSeconds <= 0) && !isAdmin) {
@@ -1154,16 +1166,27 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
   const isCancerEvent =
     event.slug.includes("cancer") ||
     event.title.toLowerCase().includes("cancer");
+  const isKineticEvent =
+    event.slug.includes("kinetic") ||
+    event.slug.includes("krun") ||
+    event.title.toLowerCase().includes("kinetic");
 
   // Fetch confirmed paid runners for this event and distance
-  // For Cancer Challenge, strictly include only confirmed paid participants who uploaded valid GPS proof
-  const cancerProofFilter: Prisma.RegistrationWhereInput = isCancerEvent
+  // For Cancer Challenge, include confirmed paid submitted/approved with time.
+  // For Kinetic Run, strictly include only APPROVED verified finishers (never expose unapproved/unsubmitted or paid count 513).
+  const eventProofFilter: Prisma.RegistrationWhereInput = isKineticEvent
     ? {
         payment: { status: "PAID" },
-        proofStatus: { in: ["SUBMITTED", "APPROVED"] },
+        proofStatus: "APPROVED",
         finishTimeSeconds: { not: null, gt: 0 },
       }
-    : {};
+    : isCancerEvent
+      ? {
+          payment: { status: "PAID" },
+          proofStatus: { in: ["SUBMITTED", "APPROVED"] },
+          finishTimeSeconds: { not: null, gt: 0 },
+        }
+      : {};
 
   const distFilter =
     distanceQuery && distanceQuery !== "all"
@@ -1185,7 +1208,7 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
     where: {
       eventId: event.id,
       status: { in: ["CONFIRMED", "COMPLETED"] },
-      ...cancerProofFilter,
+      ...eventProofFilter,
       ...distFilter,
     },
     orderBy: { finishTimeSeconds: "asc" },
@@ -1214,19 +1237,14 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
     where: {
       eventId: event.id,
       status: { in: ["CONFIRMED", "COMPLETED"] },
-      ...(isCancerEvent
-        ? {
-            payment: { status: "PAID" },
-            proofStatus: { in: ["SUBMITTED", "APPROVED"] },
-            finishTimeSeconds: { not: null, gt: 0 },
-          }
-        : {}),
+      ...eventProofFilter,
       ...distFilter,
     },
     orderBy: { finishTimeSeconds: "asc" },
     select: {
       id: true,
       distance: true,
+      activityType: true,
       bibNumber: true,
       status: true,
       registeredAt: true,
@@ -1285,7 +1303,8 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
   for (const reg of approvedRegistrations) {
     let validSeconds = reg.finishTimeSeconds;
     if (validSeconds != null && validSeconds > 0) {
-      if (validSeconds < minRealisticSeconds) {
+      const isCycling = (reg.activityType || "").toLowerCase() === "cycling";
+      if (!isCycling && validSeconds < minRealisticSeconds) {
         // If user entered minutes (e.g., 45 instead of 2700) or hours (e.g., 2 instead of 7200)
         if (validSeconds * 60 >= minRealisticSeconds && validSeconds * 60 <= activeKm * 600) {
           validSeconds = validSeconds * 60;
@@ -1364,6 +1383,7 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
     city: string;
     state: string;
     distance: string;
+    activityType?: string;
     bibNumber: string;
     status: "Verified Finisher";
     proofStatus: "APPROVED";
@@ -1374,12 +1394,11 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
     clerkId: string | null;
   }> = [];
 
-  const isKineticEvent = event.slug.includes("kinetic") || event.slug.includes("krun");
   const isFarmersEvent = event.slug.includes("farmer");
+  const kineticRevealMs = new Date("2026-12-21T18:00:00+05:30").getTime();
 
-  if (isKineticEvent || isFarmersEvent) {
-    // Upcoming official events (Kinetic 10-20 Dec, Farmers Day 23-30 Dec):
-    // The verified leaderboard is strictly closed / empty until the race concludes and proofs are audited!
+  if (isFarmersEvent || (isKineticEvent && !isAdminPreview && Date.now() < kineticRevealMs)) {
+    // Keep leaderboard closed until reveal time (Kinetic reveals 21 Dec 6:00 PM IST; Farmers after 30 Dec)
     rankedLeaderboard = [];
     const rosterList = allParticipants.length > 0 ? allParticipants : [];
     participantRoster = rosterList.map((p, idx) => ({
@@ -1388,6 +1407,28 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
       city: p.shippingCity || "India",
       state: p.shippingState || "",
       distance: p.distance,
+      activityType: p.activityType || "running",
+      bibNumber: p.bibNumber,
+      status: "Verified Finisher" as const,
+      proofStatus: "APPROVED" as const,
+      registrationStatus: p.status,
+      registeredAt: p.registeredAt,
+      finishTimeSeconds: p.finishTimeSeconds,
+      userId: p.user.id,
+      clerkId: p.user.clerkId,
+    }));
+  } else if (isKineticEvent) {
+    rankedLeaderboard = realLeaderboardRows.map((row, idx) => ({
+      ...row,
+      rank: idx + 1,
+    }));
+    participantRoster = allParticipants.map((p, idx) => ({
+      rosterNumber: idx + 1,
+      runnerName: (p.shippingName || p.user?.name || "Runner").trim(),
+      city: p.shippingCity || "India",
+      state: p.shippingState || "",
+      distance: p.distance,
+      activityType: p.activityType || "running",
       bibNumber: p.bibNumber,
       status: "Verified Finisher" as const,
       proofStatus: "APPROVED" as const,

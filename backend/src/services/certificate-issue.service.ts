@@ -1,5 +1,11 @@
 import { prisma } from "../lib/prisma.js";
-import { env } from "../config/env.js";
+import { env, isKineticAssetsUnlocked } from "../config/env.js";
+
+function isKineticEvent(event?: { slug?: string | null; title?: string | null } | null): boolean {
+  const s = (event?.slug || "").toLowerCase();
+  const t = (event?.title || "").toLowerCase();
+  return s.includes("kinetic") || t.includes("kinetic");
+}
 import { ApiError } from "../utils/api-error.js";
 import { logger } from "../utils/logger.js";
 import {
@@ -87,6 +93,13 @@ export async function emailCertificate(certificateId: string) {
     throw new ApiError(404, "Certificate not found");
   }
 
+  if (isKineticEvent(certificate.registration.event) && !isKineticAssetsUnlocked()) {
+    throw new ApiError(
+      403,
+      "Kinetic Run certificates are locked until 21 December 2026 at 6:00 PM IST and require explicit admin permission.",
+    );
+  }
+
   if (certificate.status === "QUEUED" || !certificate.pdfUrl || !certificate.issuedAt) {
     certificate = await generateCertificate(certificateId);
   }
@@ -140,6 +153,16 @@ export async function issueCertificateAfterApproval(registrationId: string) {
   const cert = await ensureCertificateForRegistration(registrationId);
   const generated = await generateCertificate(cert.id);
 
+  if (isKineticEvent(generated.registration.event) && !isKineticAssetsUnlocked()) {
+    logger.info("[Certificate] Kinetic Run certificate gated until 21 Dec 6 PM IST & admin permission", {
+      registrationId,
+    });
+    return {
+      certificate: generated,
+      email: { sent: false as const, error: "Kinetic Run certificates locked until 21 Dec 6 PM IST & admin permission" },
+    };
+  }
+
   if (!env.certificateAutoSend) {
     logger.info("[Certificate] Auto-send disabled in environment", { registrationId });
     return { certificate: generated, email: { sent: false as const, error: "auto-send disabled" } };
@@ -165,8 +188,14 @@ export async function bulkGenerateQueuedCertificates(limit = 1000) {
 }
 
 export async function bulkEmailGeneratedCertificates(limit = 1000) {
+  const kineticFilter = isKineticAssetsUnlocked()
+    ? {}
+    : { registration: { event: { slug: { not: "kinetic-run-virtual-challenge-2026" } } } };
   const ready = await prisma.certificate.findMany({
-    where: { status: { in: ["GENERATED", "QUEUED"] } },
+    where: {
+      status: { in: ["GENERATED", "QUEUED"] },
+      ...kineticFilter,
+    },
     take: Math.min(Math.max(limit, 1), 2000),
     orderBy: { id: "asc" },
   });
@@ -182,8 +211,14 @@ export async function bulkEmailGeneratedCertificates(limit = 1000) {
 
 /** Resend certificates to ALL participants — including those already emailed (SENT). */
 export async function bulkResendAllCertificates(limit = 2000) {
+  const kineticFilter = isKineticAssetsUnlocked()
+    ? {}
+    : { registration: { event: { slug: { not: "kinetic-run-virtual-challenge-2026" } } } };
   const all = await prisma.certificate.findMany({
-    where: { status: { in: ["SENT", "GENERATED", "QUEUED"] } },
+    where: {
+      status: { in: ["SENT", "GENERATED", "QUEUED"] },
+      ...kineticFilter,
+    },
     take: Math.min(Math.max(limit, 1), 5000),
     orderBy: { id: "asc" },
   });

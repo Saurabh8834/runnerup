@@ -250,10 +250,17 @@ export default function PrizeBibPage() {
   const [proofSubmitSuccess, setProofSubmitSuccess] = useState<string | null>(null);
   const [showUploader, setShowUploader] = useState(false);
 
-  const isProofSubmitted = Boolean(data?.timeline.find((t) => t.stage === "proof_submitted")?.done);
+  const isProofSubmitted = Boolean(
+    data?.timeline.find((t) => t.stage === "proof_submitted")?.done ||
+      data?.proof?.status === "APPROVED",
+  );
 
   async function handleSubmitProof(e: FormEvent) {
     e.preventDefault();
+    if (data?.proof?.status === "APPROVED") {
+      setProofSubmitError("Your proof is already approved and verified. Uploading another proof is disabled.");
+      return;
+    }
     if (!proofFile) {
       setProofSubmitError("Please select an activity screenshot (Strava, Garmin, Nike Run Club, etc.).");
       return;

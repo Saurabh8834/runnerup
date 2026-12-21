@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { renderCertCanvas, renderStoryCanvas, triggerCanvasDownload } from "../../../lib/asset-canvas";
 import { sendDownloadTelemetry } from "../../../lib/track-download";
+import { isKineticAssetsUnlocked } from "../../../lib/kinetic-release";
 
 function InstagramIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -74,6 +75,21 @@ export default function CertificateVerifyPage() {
   const isKineticCert = certificateNumber.toUpperCase().includes("KRUN") || certificateNumber.toLowerCase().includes("kinetic");
   const isFarmersCert = certificateNumber.toUpperCase().includes("FMR") || certificateNumber.toLowerCase().includes("farmer");
 
+  // Kinetic: Strictly locked until 21 Dec 2026 6:00 PM IST AND explicit admin permission
+  const eventTitle = (data?.event || "").toLowerCase();
+  const isKinetic = eventTitle.includes("kinetic") || (!eventTitle && isKineticCert);
+  const isCancer = !isKinetic && (eventTitle.includes("cancer") || (!eventTitle && isCancerCert));
+  const isIaf = !isKinetic && !isCancer;
+
+  const isAdminDemo =
+    certificateNumber.toUpperCase().includes("NCAD-1999") ||
+    certificateNumber.toUpperCase().includes("1999") ||
+    (data?.bibNumber || "").includes("1999") ||
+    (data?.runnerName || "").toUpperCase().includes("SAURABH");
+
+  const isLocked = isKinetic && !isKineticAssetsUnlocked();
+  const unlockDateStr = isKinetic ? "21 December 2026 at 6:00 PM IST" : "Unlocking Soon";
+
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -99,6 +115,14 @@ export default function CertificateVerifyPage() {
         const response = await resilientFetch(
           `/api/certificates/verify/${encodeURIComponent(certificateNumber)}`,
         );
+        if (response.status === 403 || response.status === 402) {
+          const msg = await readApiError(response, "This certificate is currently locked.");
+          if (!cancelled) {
+            setData(null);
+            setError(msg);
+          }
+          return;
+        }
         if (!response.ok) throw new Error(await readApiError(response, "Certificate record not found"));
         const json = await response.json();
         if (!cancelled && json.data) {
@@ -166,9 +190,9 @@ export default function CertificateVerifyPage() {
     };
   }, [certificateNumber, isIafCert, isCancerCert, isKineticCert, isFarmersCert]);
 
-  // Render certificate on client-side canvas whenever data is ready
+  // Render certificate on client-side canvas whenever data is ready and unlocked
   useEffect(() => {
-    if (!data) return;
+    if (!data || isLocked) return;
     let cancelled = false;
 
     async function draw() {
@@ -186,7 +210,7 @@ export default function CertificateVerifyPage() {
           (data?.runnerName || "").toUpperCase().includes("SAURABH");
 
         const dateDisplay = isKinetic
-          ? "20 Dec 2026"
+          ? "21 Dec 2026"
           : isCancer
             ? "17 Nov 2026"
             : "31  /  10  /  2026";
@@ -207,7 +231,7 @@ export default function CertificateVerifyPage() {
 
         const targetCanvas = canvasRef.current;
         targetCanvas.width = 1024;
-        targetCanvas.height = 682;
+        targetCanvas.height = isKinetic ? 683 : 682;
         const ctx = targetCanvas.getContext("2d");
         if (ctx) {
           ctx.drawImage(generatedCanvas, 0, 0);
@@ -222,7 +246,7 @@ export default function CertificateVerifyPage() {
     return () => {
       cancelled = true;
     };
-  }, [data, isKineticCert, isCancerCert]);
+  }, [data, isKineticCert, isCancerCert, isLocked, certificateNumber]);
 
   async function handleDownload() {
     if (!data || isLocked) {
@@ -242,7 +266,7 @@ export default function CertificateVerifyPage() {
         (data?.runnerName || "").toUpperCase().includes("SAURABH");
 
       const dateStr = isKinetic
-        ? "20 Dec 2026"
+        ? "21 Dec 2026"
         : isCancer
           ? "17 Nov 2026"
           : "31  /  10  /  2026";
@@ -445,23 +469,7 @@ export default function CertificateVerifyPage() {
     }
   };
 
-  // Rule: "we always unlock the e certificate and bib after the events end . so change accordingly"
-  const eventTitle = (data?.event || "").toLowerCase();
-  const isKinetic = eventTitle.includes("kinetic") || (!eventTitle && isKineticCert);
-  const isCancer = !isKinetic && (eventTitle.includes("cancer") || (!eventTitle && isCancerCert));
-  const isIaf = !isKinetic && !isCancer;
-
-  const isAdminDemo =
-    certificateNumber.toUpperCase().includes("NCAD-1999") ||
-    certificateNumber.toUpperCase().includes("1999") ||
-    (data?.bibNumber || "").includes("1999") ||
-    (data?.runnerName || "").toUpperCase().includes("SAURABH");
-
-  // IAF: Concluded (31 Oct 2026) -> Unlocked
-  // Cancer: Unlocked & Released
-  // Kinetic: Upcoming (10-20 Dec 2026) -> Locked unless admin preview
-  const isLocked = isKinetic;
-  const unlockDateStr = isKinetic ? "20 December 2026" : "Unlocking Soon";
+  // Render certificate on client-side canvas whenever data is ready and unlocked
 
   return (
     <PageShell>
@@ -541,7 +549,7 @@ export default function CertificateVerifyPage() {
               </div>
 
               <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-                As per official virtual race regulations, verified finisher e-certificates and final ranking seals unlock immediately after the challenge window closes on <strong>{unlockDateStr}</strong>.
+                As per official virtual race regulations, verified finisher e-certificates and final ranking seals unlock only after <strong>{unlockDateStr}</strong> upon official admin release.
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

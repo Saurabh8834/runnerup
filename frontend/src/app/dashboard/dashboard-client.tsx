@@ -43,6 +43,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { authHeaders, getApiUrl, readApiError, resilientFetch } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { parseTimeToSeconds, validateProofForm } from "../../lib/validation";
+import { isKineticAssetsUnlocked } from "../../lib/kinetic-release";
 import { EventNoticeCard } from "../components/event-notice-card";
 import { renderBibCanvas, renderCertCanvas, triggerCanvasDownload } from "../../lib/asset-canvas";
 import { getVerifiedRunnerByBib } from "../../lib/official-runners-map";
@@ -163,7 +164,7 @@ function canUpload(reg: Registration) {
     return false;
   }
 
-  if (reg.proofStatus === "APPROVED") return false;
+  if (reg.proofStatus === "APPROVED" || reg.proofUpload?.status === "APPROVED") return false;
 
   return isEligible(reg);
 }
@@ -317,8 +318,8 @@ export function DashboardClient() {
       alert("Digital race bibs will unlock automatically after the challenge concludes on 30 December 2026.");
       return;
     }
-    if (isKinetic) {
-      alert("Digital race bibs will unlock automatically after the challenge concludes on 20 December 2026.");
+    if (isKinetic && !isKineticAssetsUnlocked()) {
+      alert("Digital race bibs for Kinetic Run will unlock only after 21 December 2026 at 6:00 PM IST upon official admin permission.");
       return;
     }
 
@@ -334,6 +335,7 @@ export function DashboardClient() {
         distance,
         positionStr: reg.bibNumber || "1001",
         isCancerEvent: isCancer,
+        isKineticEvent: isKinetic,
         category: reg.activityType || "Running",
       });
       const safeName = runnerName.replace(/[^a-zA-Z0-9]/g, "_");
@@ -357,8 +359,8 @@ export function DashboardClient() {
       alert("Finisher certificates will unlock automatically after the challenge concludes on 30 December 2026.");
       return;
     }
-    if (isKinetic) {
-      alert("Finisher certificates will unlock automatically after the challenge concludes on 20 December 2026.");
+    if (isKinetic && !isKineticAssetsUnlocked()) {
+      alert("Finisher certificates for Kinetic Run will unlock only after 21 December 2026 at 6:00 PM IST upon official admin permission.");
       return;
     }
 
@@ -370,18 +372,19 @@ export function DashboardClient() {
       const official = isIaf ? getVerifiedRunnerByBib(cleanBib) : null;
       const runnerName = (reg.shippingName || dbUser?.name || user?.fullName || user?.firstName || official?.name || "Runner").trim();
       const distance = reg.distance || official?.distance || "5 KM";
-      const certNum = reg.certificate?.certificateNumber || (isCancer ? `CERT-NCAD-${cleanBib}` : `CERT-IAF26-${cleanBib}`);
+      const certNum = reg.certificate?.certificateNumber || (isKinetic ? `CERT-KRUN-${cleanBib}` : isCancer ? `CERT-NCAD-${cleanBib}` : `CERT-IAF26-${cleanBib}`);
       const canvas = await renderCertCanvas({
         runnerName,
         distance,
-        dateStr: isCancer ? "15 Nov 2026" : "31  /  10  /  2026",
+        dateStr: isKinetic ? "21 Dec 2026" : isCancer ? "15 Nov 2026" : "31  /  10  /  2026",
         isCancerEvent: isCancer,
+        isKineticEvent: isKinetic,
         category: reg.activityType || "Running",
         certificateNumber: certNum,
         finishTimeSeconds: reg.finishTimeSeconds ?? undefined,
       });
       const safeName = runnerName.replace(/[^a-zA-Z0-9]/g, "_");
-      await triggerCanvasDownload(canvas, `RunnerUp_Certificate_${safeName}_${isCancer ? "Cancer2026" : "IAF"}.jpg`);
+      await triggerCanvasDownload(canvas, `RunnerUp_Certificate_${safeName}_${isKinetic ? "Kinetic2026" : isCancer ? "Cancer2026" : "IAF"}.jpg`);
       sendDownloadTelemetry("CERTIFICATE", certNum);
       if (reg.bibNumber) sendDownloadTelemetry("CERTIFICATE", reg.bibNumber);
     } catch (e) {
@@ -739,6 +742,10 @@ export function DashboardClient() {
     if (!proofRegId) return;
 
     const activeReg = registrations.find((r) => r.id === proofRegId);
+    if (activeReg?.proofStatus === "APPROVED" || activeReg?.proofUpload?.status === "APPROVED") {
+      setProofError("Your proof is already approved and verified. Uploading another proof is disabled.");
+      return;
+    }
     const isOldAirForce =
       activeReg?.event?.slug?.includes("air-force") ||
       activeReg?.event?.title?.toLowerCase()?.includes("air force");
@@ -1213,10 +1220,10 @@ export function DashboardClient() {
 
                   const isPaid = reg.payment?.status === "PAID" || reg.status === "CONFIRMED";
                   const isProofSubmitted = reg.proofStatus === "SUBMITTED";
-                  const isVerified = reg.proofStatus === "APPROVED";
+                  const isVerified = reg.proofStatus === "APPROVED" || reg.proofUpload?.status === "APPROVED";
                   const isProofRejected = reg.proofStatus === "REJECTED";
-                  // Certificates are ready for concluded challenges (IAF and Cancer challenge); for upcoming events (Kinetic), certificates unlock post-event
-                  const isCertReady = ((isIafEvent || isCancerEvent) && isPaid && (isVerified || Boolean(reg.certificate)));
+                  // Certificates are ready for concluded challenges (IAF and Cancer challenge); Kinetic unlocks only after 21 Dec 6 PM IST + admin release
+                  const isCertReady = (((isIafEvent || isCancerEvent) || (isKineticEvent && isKineticAssetsUnlocked())) && isPaid && (isVerified || Boolean(reg.certificate)));
                   const isMedalDispatched = Boolean(reg.medalDelivery && (reg.medalDelivery.status === "DISPATCHED" || reg.medalDelivery.status === "DELIVERED"));
                   const formOpen = proofRegId === reg.id;
 
@@ -1560,6 +1567,8 @@ export function DashboardClient() {
                               <p className="text-slate-300 text-[0.72rem] sm:text-xs leading-relaxed">
                                 {isCancerEvent
                                   ? "Your GPS run activity has been officially verified and approved! Official 3D sculpted finisher medals are being prepared and packaged for doorstep dispatch. Live courier tracking will be delivered directly via Email."
+                                  : isKineticEvent
+                                  ? "Your activity proof has been officially verified and approved! Finisher medals are being prepared and dispatched in batches. Once handed over to our courier partner, your live tracking link will appear here and be sent to your registered email."
                                   : "Address verification details have been sent to your registered email. Once handed over to our express courier partner, your live tracking link will be delivered directly via Email."}
                               </p>
                             </div>
@@ -1711,9 +1720,9 @@ export function DashboardClient() {
                               <UploadCloud className="h-4 w-4" />
                               {formOpen ? "Close Uploader" : "Upload GPS Run Proof"}
                             </button>
-                          ) : isCancerEvent ? (
+                          ) : isCancerEvent || isKineticEvent ? (
                             <span className="inline-flex items-center justify-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-300 backdrop-blur-xl">
-                              Submissions Closed · Event Concluded
+                              {isKineticEvent ? "Submissions Closed · Window Ended" : "Submissions Closed · Event Concluded"}
                             </span>
                           ) : null}
                         </div>
@@ -1959,6 +1968,7 @@ export function DashboardClient() {
                     const titleLower = (reg.event.title || "").toLowerCase();
                     const isIaf = slugLower.includes("air-force") || slugLower.includes("airforce") || titleLower.includes("air force");
                     const isCancerEvent = slugLower.includes("cancer") || titleLower.includes("cancer");
+                    const isKineticEvent = slugLower.includes("kinetic") || titleLower.includes("kinetic");
 
                     const isPaid =
                       reg.status === "CONFIRMED" ||
@@ -2006,7 +2016,7 @@ export function DashboardClient() {
                                 ? "Delivered"
                                 : reg.medalDelivery?.status === "DISPATCHED"
                                 ? "On The Way"
-                                : isCancerEvent
+                                : isCancerEvent || isKineticEvent
                                 ? "Preparing for Dispatch"
                                 : "Dispatch Soon"}
                             </span>
@@ -2064,6 +2074,10 @@ export function DashboardClient() {
                               <p className="mt-1.5 text-slate-300 text-[0.72rem] leading-relaxed">
                                 🎗️ Official 3D die-cast medal is being packed and prepared for courier dispatch. Live tracking will be sent directly to your registered email.
                               </p>
+                            ) : isKineticEvent ? (
+                              <p className="mt-1.5 text-slate-300 text-[0.72rem] leading-relaxed">
+                                🏅 Your finisher medal is being prepared and dispatched in batches. Once shipped, your live tracking link will appear here and be sent to your registered email.
+                              </p>
                             ) : (
                               <p className="mt-1.5 text-slate-300 text-[0.72rem] leading-relaxed">
                                 ✉️ Address verification email has been sent to your inbox. Once dispatched, your live tracking link will be shared directly via Email.
@@ -2072,7 +2086,7 @@ export function DashboardClient() {
                           </div>
                       </div>
 
-                      {(isIaf || isCancerEvent) && (
+                      {(isIaf || isCancerEvent || (isKineticEvent && isKineticAssetsUnlocked())) && (
                         <div className="mt-5 sm:mt-6 pt-3.5 sm:pt-4 border-t border-white/10 flex flex-wrap items-center gap-2">
                           <button
                             onClick={() => handleDownloadCert(reg)}

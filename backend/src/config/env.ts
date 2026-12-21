@@ -143,6 +143,9 @@ export const env = {
   /** When true, proof approve auto-generates + emails certificate. */
   certificateAutoSend:
     readEnv("CERTIFICATE_AUTO_SEND", "true").toLowerCase() !== "false",
+  /** Explicit admin release toggle for Kinetic Run bibs & certificates (unlocked 21 Dec 6 PM IST per admin approval). */
+  kineticAssetsReleased:
+    readEnv("KINETIC_ASSETS_RELEASED", "true").toLowerCase() === "true",
   clerkSecretKey: readEnv("CLERK_SECRET_KEY"),
   clerkPublishableKey: readEnv("CLERK_PUBLISHABLE_KEY"),
   /** Comma-separated emails that always get admin (e.g. you@gmail.com) */
@@ -160,3 +163,15 @@ export const env = {
     return isClerkConfigured(this.clerkSecretKey);
   },
 };
+
+export const KINETIC_UNLOCK_TIMESTAMP_MS = new Date("2026-12-21T18:00:00+05:30").getTime();
+
+/**
+ * Kinetic Run digital bibs and finisher certificates stay strictly locked until
+ * BOTH conditions hold:
+ * 1. Current time is on or after 21 December 2026, 6:00 PM IST.
+ * 2. KINETIC_ASSETS_RELEASED=true is explicitly enabled by admin permission.
+ */
+export function isKineticAssetsUnlocked(): boolean {
+  return env.kineticAssetsReleased && Date.now() >= KINETIC_UNLOCK_TIMESTAMP_MS;
+}

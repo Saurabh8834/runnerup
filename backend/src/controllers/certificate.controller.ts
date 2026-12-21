@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../utils/api-error.js";
+import { isKineticAssetsUnlocked } from "../config/env.js";
 import { routeParam } from "../utils/params.js";
 import { recordDownload } from "../services/download-tracker.service.js";
 import { resolveLegacyBib } from "../services/legacy-bib.service.js";
@@ -70,10 +71,10 @@ export async function verifyCertificate(request: Request, response: Response) {
     const evSlug = targetReg.event?.slug?.toLowerCase() || "";
     const isTargetKinetic = evSlug.includes("kinetic");
     const isTargetFarmers = evSlug.includes("farmer");
-    if (isTargetKinetic) {
+    if (isTargetKinetic && !isKineticAssetsUnlocked()) {
       throw new ApiError(
         403,
-        "Certificate locked. The Kinetic Run Virtual Challenge takes place on 10–20 December 2026. Official verified finisher certificates unlock automatically after the challenge concludes on 20 December.",
+        "Certificate locked. Kinetic Run digital bibs and finisher certificates unlock only after 21 December 2026 at 6:00 PM IST upon official admin permission.",
       );
     }
     if (isTargetFarmers) {
@@ -99,21 +100,25 @@ export async function verifyCertificate(request: Request, response: Response) {
       .replace(/[^A-Za-z0-9]/g, "") || targetReg.bibNumber.replace(/[^A-Za-z0-9]/g, "");
     const prefix = evSlug.includes("farmer")
       ? "CERT-FMR"
-      : evSlug.includes("cancer")
-        ? "CERT-NCAD"
-        : "CERT-IAF26";
+      : evSlug.includes("kinetic")
+        ? "CERT-KRUN"
+        : evSlug.includes("cancer")
+          ? "CERT-NCAD"
+          : "CERT-IAF26";
     const certNum = `${prefix}-${cleanBibNum}`;
     const issuedDate = evSlug.includes("farmer")
       ? new Date("2026-12-30T18:00:00.000Z")
-      : evSlug.includes("cancer")
-        ? new Date("2026-11-17T18:00:00.000Z")
-        : new Date("2026-10-31T06:30:00.000Z");
+      : evSlug.includes("kinetic")
+        ? new Date("2026-12-21T12:30:00.000Z")
+        : evSlug.includes("cancer")
+          ? new Date("2026-11-17T18:00:00.000Z")
+          : new Date("2026-10-31T06:30:00.000Z");
     return prisma.certificate.create({
       data: {
         registrationId: targetReg.id,
         certificateNumber: certNum,
-        pdfUrl: `/certificates/${certNum}`,
-        qrPayload: JSON.stringify({ issuer: "Runner Up", certificateNumber: certNum, verifyUrl: `https://runnerup.in/certificates/${certNum}` }),
+        pdfUrl: `https://www.runnerup.in/certificates/${certNum}`,
+        qrPayload: JSON.stringify({ issuer: "Runner Up", certificateNumber: certNum, verifyUrl: `https://www.runnerup.in/certificates/${certNum}` }),
         status: "SENT",
         issuedAt: issuedDate,
       },
@@ -318,16 +323,18 @@ export async function verifyCertificate(request: Request, response: Response) {
   const isCancer = eventSlug.includes("cancer");
   const now = new Date();
   const eventEndsAt = event.endsAt ? new Date(event.endsAt) : null;
-  const isEventConcluded = !isKinetic && !isFarmers && (eventEndsAt ? now > eventEndsAt : true);
+  const isEventConcluded = (!isKinetic || isKineticAssetsUnlocked()) && !isFarmers && (eventEndsAt ? now > eventEndsAt : true);
   const isAdminDemo =
     rawParam.includes("1999") ||
     rawParam.toLowerCase().includes("sourav") ||
     certificate.certificateNumber.includes("1999");
 
-  if ((isKinetic || isFarmers) && !isAdminDemo) {
+  if ((isKinetic && !isKineticAssetsUnlocked()) || (isFarmers && !isAdminDemo)) {
     throw new ApiError(
       403,
-      "Certificate locked. Official finisher certificates are currently undergoing final audit and validation. They will unlock upon official release announcement.",
+      isKinetic
+        ? "Certificate locked. Kinetic Run digital bibs and finisher certificates are locked until 21 December 2026 at 6:00 PM IST and require official admin permission."
+        : "Certificate locked. Official finisher certificates are currently undergoing final audit and validation. They will unlock upon official release announcement.",
     );
   }
 

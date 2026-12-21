@@ -43,9 +43,19 @@ function InstagramIcon({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
+const SAMPLE_PREVIEW_USERS = [
+  { name: "Bhushan Patil", bib: "KRUN-2127", distance: "10 KM", issueDate: "21 Dec 2026", officialTime: "00:47:02" },
+  { name: "Sheetal Gudmewar", bib: "KRUN-2154", distance: "5 KM", issueDate: "21 Dec 2026", officialTime: "00:32:50" },
+  { name: "Sri Chakradhar", bib: "KRUN-2183", distance: "21 KM", issueDate: "21 Dec 2026", officialTime: "02:34:12" },
+  { name: "Pratik Putran", bib: "KRUN-2205", distance: "3 KM", issueDate: "21 Dec 2026", officialTime: "00:17:57" },
+  { name: "Jignesh Hareshkumar Shah", bib: "KRUN-2195", distance: "10 KM", issueDate: "21 Dec 2026", officialTime: "00:39:19" },
+] as const;
+
 export default function KineticRunPreviewPage() {
-  const [runnerName, setRunnerName] = useState("SAURABH KUMAR");
+  const [runnerName, setRunnerName] = useState("Bhushan Patil");
   const [distance, setDistance] = useState("10 KM");
+  const [officialTime, setOfficialTime] = useState("00:47:02");
+  const [activeBib, setActiveBib] = useState("KRUN-2127");
   const [bibCanvasReady, setBibCanvasReady] = useState(false);
   const [certCanvasReady, setCertCanvasReady] = useState(false);
 
@@ -74,7 +84,7 @@ export default function KineticRunPreviewPage() {
         const canvas = await renderBibCanvas({
           runnerName: runnerName || "RUNNER",
           distance: distance || "5 KM",
-          positionStr: "KRUN-1001",
+          positionStr: activeBib || "KRUN-1001",
           isKineticEvent: true,
         });
         if (!active || !bibCanvasRef.current) return;
@@ -94,7 +104,7 @@ export default function KineticRunPreviewPage() {
     return () => {
       active = false;
     };
-  }, [runnerName, distance]);
+  }, [runnerName, distance, activeBib]);
 
   // Render Live Preview Certificate
   useEffect(() => {
@@ -104,14 +114,15 @@ export default function KineticRunPreviewPage() {
         const canvas = await renderCertCanvas({
           runnerName: runnerName || "RUNNER",
           distance: distance || "5 KM",
-          dateStr: "20 Dec 2026",
+          dateStr: "21 Dec 2026",
+          officialTime: officialTime || "00:47:02",
           category: "Running",
           isKineticEvent: true,
         });
         if (!active || !certCanvasRef.current) return;
         const target = certCanvasRef.current;
         target.width = 1024;
-        target.height = 682;
+        target.height = 683;
         const ctx = target.getContext("2d");
         if (ctx) {
           ctx.drawImage(canvas, 0, 0);
@@ -125,7 +136,7 @@ export default function KineticRunPreviewPage() {
     return () => {
       active = false;
     };
-  }, [runnerName, distance]);
+  }, [runnerName, distance, officialTime]);
 
   // Render Idea 4: Live Instagram & WhatsApp Story Card (1080 x 1920)
   useEffect(() => {
@@ -364,8 +375,47 @@ export default function KineticRunPreviewPage() {
               </p>
             </div>
 
+            {/* 5-User Sample Quick Switcher */}
+            <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                5 Real Participants Live Preview (Click to Load into Certificate &amp; Bib):
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {SAMPLE_PREVIEW_USERS.map((u) => {
+                  const isActive = runnerName === u.name && activeBib === u.bib;
+                  return (
+                    <button
+                      key={u.bib}
+                      type="button"
+                      onClick={() => {
+                        setRunnerName(u.name);
+                        setDistance(u.distance);
+                        setOfficialTime(u.officialTime);
+                        setActiveBib(u.bib);
+                      }}
+                      className={`rounded-xl border px-3 py-2 text-left text-xs transition-all cursor-pointer ${
+                        isActive
+                          ? "border-amber-400 bg-amber-500/20 text-white shadow-md"
+                          : "border-white/15 bg-black/40 text-slate-300 hover:border-white/30 hover:text-white"
+                      }`}
+                    >
+                      <span className="font-bold block">{u.name}</span>
+                      <span className="text-[11px] font-mono text-amber-300">{u.bib} · {u.distance} · {u.officialTime}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Certificate QR Code Target:{" "}
+                <Link href="/leaderboard?event=kinetic-run-virtual-challenge-2026" className="text-amber-300 underline font-mono">
+                  https://www.runnerup.in/leaderboard?event=kinetic-run-virtual-challenge-2026
+                </Link>
+                {" "}· Public Bib &amp; Certificate locked until 21 Dec 2026 6:00 PM IST &amp; Admin Permission.
+              </p>
+            </div>
+
             {/* Test Controls */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
                   Runner Name
@@ -395,6 +445,19 @@ export default function KineticRunPreviewPage() {
                   <option value="21 KM">21 KM (Half Marathon)</option>
                 </select>
               </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Official Time
+                </label>
+                <input
+                  type="text"
+                  value={officialTime}
+                  onChange={(e) => setOfficialTime(e.target.value)}
+                  placeholder="00:47:02"
+                  className="w-full rounded-xl border border-white/20 bg-black/50 px-4 py-2.5 text-sm font-mono font-semibold text-white focus:border-[#ff4500] focus:outline-hidden"
+                />
+              </div>
             </div>
 
             {/* Canvas Previews */}
@@ -403,7 +466,7 @@ export default function KineticRunPreviewPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-white">Digital Race Bib</h3>
-                  <span className="text-xs font-mono text-slate-400">KRUN-1001</span>
+                  <span className="text-xs font-mono text-slate-400">{activeBib}</span>
                 </div>
                 <div className="overflow-hidden rounded-xl border border-white/10 bg-black/40 p-2 shadow-xl">
                   <canvas
@@ -417,7 +480,7 @@ export default function KineticRunPreviewPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-white">Official E-Certificate</h3>
-                  <span className="text-xs font-mono text-slate-400">CERT-KRUN-1001</span>
+                  <span className="text-xs font-mono text-slate-400">CERT-{activeBib}</span>
                 </div>
                 <div className="overflow-hidden rounded-xl border border-white/10 bg-black/40 p-2 shadow-xl">
                   <canvas

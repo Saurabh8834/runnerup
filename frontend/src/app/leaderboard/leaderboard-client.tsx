@@ -54,6 +54,7 @@ export type ParticipantEntry = {
   city?: string;
   state?: string;
   distance: string;
+  activityType?: string;
   bibNumber: string;
   status: string;
   proofStatus: string;
@@ -686,7 +687,7 @@ export function LeaderboardClient({
     return () => window.clearTimeout(timer);
   }, [loadLeaderboard]);
 
-  // Filtered entries based on search
+  // Filtered entries based on search (all approved participants ranked by distance)
   const filteredEntries = useMemo(() => {
     if (!searchQuery.trim()) return entries;
     const q = searchQuery.toLowerCase().trim();
@@ -1015,8 +1016,8 @@ export function LeaderboardClient({
                             <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3.5 py-1 text-xs font-bold uppercase tracking-widest text-amber-400">
                               PODIUM FINISHERS
                             </span>
-                            <h2 className="mt-3 font-display font-black text-2xl sm:text-4xl uppercase tracking-tight text-[#14242a]">
-                              TOP 3 CHAMPIONS · <span className="text-[#e64833]">{selectedDistance}</span>
+                            <h2 className="mt-3 font-display font-black text-2xl sm:text-4xl uppercase tracking-tight text-white">
+                              TOP 3 CHAMPIONS · <span className="text-[#ff4b26]">{selectedDistance}</span>
                             </h2>
                           </div>
 
@@ -1221,7 +1222,7 @@ export function LeaderboardClient({
               {/* ── TAB 2: PARTICIPANTS ROSTER ─────────────────────── */}
               {activeTab === "participants" && (
                 <div className="mt-8 space-y-6">
-                  {isKineticEvent ? (
+                  {isKineticEvent && !isRevealed ? (
                     <div className="space-y-8">
                       <div className="rounded-3xl border border-[#90aead]/30 bg-white p-8 sm:p-14 text-center shadow-lg">
                         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/30 mb-4 shadow">
@@ -1231,7 +1232,7 @@ export function LeaderboardClient({
                           Participant Roster Under Seal
                         </h3>
                         <p className="mt-2 text-xs sm:text-sm text-[#244855] max-w-lg mx-auto leading-relaxed font-medium">
-                          Registrations are currently active! The Kinetic Run Virtual Challenge takes place on 10–20 December 2026 (last proof submission window: 21 December at 11:59 AM IST). The official challenge roster will go live on 21 December at 6:00 PM IST after the event concludes.
+                          Registrations are closed. The Kinetic Run Virtual Challenge runs from 10–20 December 2026 (last proof submission window: 21 December at 11:59 AM IST). The official challenge roster will go live on 21 December at 6:00 PM IST after the event concludes.
                         </p>
                       </div>
                     </div>

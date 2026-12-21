@@ -6,6 +6,7 @@ import { routeParam } from "../utils/params.js";
 import { memoryCache } from "../utils/cache.js";
 import { recordDownload } from "../services/download-tracker.service.js";
 import { resolveLegacyBib } from "../services/legacy-bib.service.js";
+import { isKineticAssetsUnlocked } from "../config/env.js";
 
 type PrizeStatus = "pending" | "processing" | "ready" | "sent" | "dispatched" | "delivered" | "not_eligible";
 
@@ -71,15 +72,27 @@ function buildPrizeItems(
   const isFarmers = typeof opts === "object" ? Boolean(opts?.isFarmers) : false;
   const items: PrizeItem[] = [];
 
-  // Certificate logic: For ongoing/upcoming challenges (Kinetic 10-20 Dec, Farmers Day 23-30 Dec), certificate unlocks post-event after audit
-  if (isKinetic || isFarmers) {
+  // Certificate logic: For ongoing/upcoming challenges (Kinetic unlocks 21 Dec 6 PM + admin release, Farmers Day 30 Dec)
+  const kineticUnlocked = isKineticAssetsUnlocked();
+  if ((isKinetic && !kineticUnlocked) || isFarmers) {
     items.push({
       type: "certificate",
       name: "E-Certificate",
       icon: "certificate",
       status: "processing",
-      statusLabel: isFarmers ? "Unlocks 30 Dec" : "Unlocks 20 Dec",
+      statusLabel: isFarmers ? "Unlocks 30 Dec" : "Unlocks 21 Dec, 6 PM",
       action: null,
+    });
+  } else if (isKinetic && kineticUnlocked) {
+    const cleanDigits = (bibNumber || "").replace(/[^A-Za-z0-9]/g, "");
+    const certId = certificateNumber || (cleanDigits ? `CERT-KRUN-${cleanDigits}` : null);
+    items.push({
+      type: "certificate",
+      name: "E-Certificate",
+      icon: "certificate",
+      status: "delivered",
+      statusLabel: "Available",
+      action: certId ? { label: "View certificate", href: `/certificates/${certId}` } : null,
     });
   } else if (isCancer) {
     if (certificateNumber) {
@@ -117,14 +130,25 @@ function buildPrizeItems(
   // Digital Race Bib
   if (bibNumber) {
     const cleanBib = bibNumber.trim();
-    items.push({
-      type: "bib",
-      name: "Digital Race Bib",
-      icon: "award",
-      status: "delivered",
-      statusLabel: "Available",
-      action: { label: "Download Bib (HD)", href: `/bibs/${encodeURIComponent(cleanBib)}` },
-    });
+    if (isKinetic && !kineticUnlocked) {
+      items.push({
+        type: "bib",
+        name: "Digital Race Bib",
+        icon: "award",
+        status: "processing",
+        statusLabel: "Unlocks 21 Dec, 6 PM",
+        action: null,
+      });
+    } else {
+      items.push({
+        type: "bib",
+        name: "Digital Race Bib",
+        icon: "award",
+        status: "delivered",
+        statusLabel: "Available",
+        action: { label: "Download Bib (HD)", href: `/bibs/${encodeURIComponent(cleanBib)}` },
+      });
+    }
   }
 
   // Medal if in benefits or medalIncluded
@@ -256,6 +280,18 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
 
   let registration = null as Awaited<ReturnType<typeof prisma.registration.findFirst<{ include: typeof prizeInclude }>>>;
 
+  const pickBestRegistration = (
+    candidates: Array<NonNullable<typeof registration>>,
+  ) =>
+    candidates.find(
+      (r) =>
+        r.payment?.status === "PAID" ||
+        r.status === "CONFIRMED" ||
+        r.status === "COMPLETED",
+    ) ??
+    candidates[0] ??
+    null;
+
   if (legacy) {
     registration = await prisma.registration.findFirst({
       where: {
@@ -268,13 +304,14 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
       include: prizeInclude,
     });
   } else if (query.includes("@")) {
-    registration = await prisma.registration.findFirst({
+    const matches = await prisma.registration.findMany({
       where: {
         user: { email: { equals: query.trim(), mode: "insensitive" } },
       },
       orderBy: { registeredAt: "desc" },
       include: prizeInclude,
     });
+    registration = pickBestRegistration(matches);
   } else if (/^MR-[A-Z0-9.]+-\d+$/i.test(query) || (alphanumeric.length === query.length && query.toUpperCase().startsWith("MR"))) {
     registration = await prisma.registration.findFirst({
       where: {
@@ -285,7 +322,7 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
     });
   } else if (cleanDigits.length >= 10) {
     const tenDigits = cleanDigits.slice(-10);
-    registration = await prisma.registration.findFirst({
+    const matches = await prisma.registration.findMany({
       where: {
         OR: [
           { shippingPhone: { contains: tenDigits } },
@@ -296,6 +333,7 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
       orderBy: { registeredAt: "desc" },
       include: prizeInclude,
     });
+    registration = pickBestRegistration(matches);
   } else {
     // Check exact ID / exact bibNumber first so e.g. "2781" never resolves to a newer/older prefixed bib containing "2781"
     registration = await prisma.registration.findFirst({
@@ -311,7 +349,7 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
     });
 
     if (!registration) {
-      registration = await prisma.registration.findFirst({
+      const matches = await prisma.registration.findMany({
         where: {
           OR: [
             { bibNumber: { contains: query, mode: "insensitive" } },
@@ -324,6 +362,7 @@ export async function lookupPrizeByBib(request: AuthenticatedRequest, response: 
         orderBy: { registeredAt: "desc" },
         include: prizeInclude,
       });
+      registration = pickBestRegistration(matches);
     }
   }
 
