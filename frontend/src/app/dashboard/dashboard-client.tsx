@@ -642,9 +642,19 @@ export function DashboardClient() {
       const isIaf = !isFarmers && !isKinetic && (slugLower.includes("air-force") || slugLower.includes("airforce") || titleLower.includes("air force"));
       const isCancer = !isFarmers && !isKinetic && (slugLower.includes("cancer") || titleLower.includes("cancer"));
 
-      // Upcoming Challenges (Kinetic 10-20 Dec, Farmers Day 23-30 Dec): strictly locked from Trophy Cabinet until concluded
-      if (isKinetic || isFarmers) {
+      // Upcoming Challenges: Farmers Day stays locked until concluded; Kinetic unlocks on official admin release
+      if (isFarmers) {
         return false;
+      }
+      if (isKinetic) {
+        return (
+          isKineticAssetsUnlocked() &&
+          (r.proofStatus === "APPROVED" ||
+            r.proofUpload?.status === "APPROVED" ||
+            Boolean(r.certificate) ||
+            Boolean(r.medalDelivery?.trackingNumber) ||
+            r.status === "COMPLETED")
+        );
       }
 
       // Concluded IAF event: confirmed/paid runners have trophies/certificates/medal tracking
@@ -1390,7 +1400,7 @@ export function DashboardClient() {
                                 4
                               </span>
                               <span className="text-[0.65rem] sm:text-xs font-bold uppercase tracking-wider truncate">
-                                {isFarmersEvent ? "Farmers Day Medal" : isKineticEvent ? "Kinetic Medal" : isCancerEvent ? (isCertReady ? "E-Certificate" : "Finisher Medal") : "Rewards Kit"}
+                                {isFarmersEvent ? "Farmers Day Medal" : isKineticEvent ? (isCertReady ? "E-Certificate" : "Kinetic Medal") : isCancerEvent ? (isCertReady ? "E-Certificate" : "Finisher Medal") : "Rewards Kit"}
                               </span>
                             </div>
                             <p className="mt-1 text-[0.65rem] sm:text-[0.7rem] text-slate-300 font-medium truncate">
@@ -1399,7 +1409,9 @@ export function DashboardClient() {
                                   ? "Medal Verified"
                                   : "Dispatches Post-Event (30 Dec)"
                                 : isKineticEvent
-                                ? isVerified
+                                ? isCertReady
+                                  ? "Certificate & Bib Ready"
+                                  : isVerified
                                   ? "Medal Verified"
                                   : "Dispatches Post-Event (20 Dec)"
                                 : isCancerEvent
@@ -1593,8 +1605,8 @@ export function DashboardClient() {
                             Leaderboard <Trophy className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-400" />
                           </Link>
 
-                          {/* Concluded IAF & Cancer challenge participants can download certificate/bib */}
-                          {isPaid && (isIafEvent || isCancerEvent) && (isVerified || reg.proofStatus === "APPROVED" || Boolean(reg.certificate)) && (
+                          {/* Concluded IAF, Cancer & unlocked Kinetic challenge participants can download certificate/bib */}
+                          {isPaid && (isIafEvent || isCancerEvent || (isKineticEvent && isKineticAssetsUnlocked())) && (isVerified || reg.proofStatus === "APPROVED" || Boolean(reg.certificate)) && (
                             <div className="inline-flex items-center gap-1.5 sm:gap-2">
                               <button
                                 onClick={() => handleDownloadBib(reg)}
@@ -1617,7 +1629,7 @@ export function DashboardClient() {
                               </button>
 
                               <Link
-                                href={`/certificates/${reg.certificate?.certificateNumber || (isCancerEvent ? `CERT-NCAD-${(reg.bibNumber || "").replace(/^NCAD-?/i, "").replace(/\D/g, "") || reg.bibNumber}` : `CERT-IAF26-${(reg.bibNumber || "").replace(/\D/g, "") || reg.bibNumber}`)}`}
+                                href={`/certificates/${reg.certificate?.certificateNumber || (isKineticEvent ? `CERT-KRUN-${(reg.bibNumber || "").replace(/^KRUN-?/i, "").replace(/\D/g, "") || reg.bibNumber}` : isCancerEvent ? `CERT-NCAD-${(reg.bibNumber || "").replace(/^NCAD-?/i, "").replace(/\D/g, "") || reg.bibNumber}` : `CERT-IAF26-${(reg.bibNumber || "").replace(/\D/g, "") || reg.bibNumber}`)}`}
                                 className="rounded-full border border-purple-400/50 bg-purple-500/15 hover:bg-purple-500/25 px-3 sm:px-3.5 py-1.5 sm:py-2 text-[0.7rem] sm:text-xs font-black uppercase tracking-wider text-purple-300 shadow-sm transition-all inline-flex items-center gap-1 cursor-pointer"
                                 title="Preview Official Certificate on-screen"
                               >
@@ -2097,10 +2109,10 @@ export function DashboardClient() {
                             <span>{downloadingCertId === reg.id ? "Generating Certificate..." : "Download Certificate (HD)"}</span>
                           </button>
 
-                          {(reg.certificate?.certificateNumber || isCancerEvent) && (
+                          {(reg.certificate?.certificateNumber || isCancerEvent || isKineticEvent) && (
                             <>
                               <Link
-                                href={`/certificates/${reg.certificate?.certificateNumber || (isCancerEvent ? `CERT-NCAD-${(reg.bibNumber || "").replace(/^NCAD-?/i, "").replace(/\D/g, "") || reg.bibNumber}` : `CERT-IAF26-${(reg.bibNumber || "").replace(/\D/g, "") || reg.bibNumber}`)}`}
+                                href={`/certificates/${reg.certificate?.certificateNumber || (isKineticEvent ? `CERT-KRUN-${(reg.bibNumber || "").replace(/^KRUN-?/i, "").replace(/\D/g, "") || reg.bibNumber}` : isCancerEvent ? `CERT-NCAD-${(reg.bibNumber || "").replace(/^NCAD-?/i, "").replace(/\D/g, "") || reg.bibNumber}` : `CERT-IAF26-${(reg.bibNumber || "").replace(/\D/g, "") || reg.bibNumber}`)}`}
                                 className="rounded-full border border-purple-400/50 bg-purple-500/20 hover:bg-purple-500/30 px-3.5 h-10 text-[0.7rem] sm:text-xs font-black uppercase tracking-wider text-purple-200 shadow-md flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                                 title="Preview Official Certificate on-screen"
                               >
@@ -2109,7 +2121,7 @@ export function DashboardClient() {
                               </Link>
 
                               <Link
-                                href={`/certificates/${reg.certificate?.certificateNumber || (isCancerEvent ? `CERT-NCAD-${(reg.bibNumber || "").replace(/^NCAD-?/i, "").replace(/\D/g, "") || reg.bibNumber}` : `CERT-IAF26-${(reg.bibNumber || "").replace(/\D/g, "") || reg.bibNumber}`)}`}
+                                href={`/certificates/${reg.certificate?.certificateNumber || (isKineticEvent ? `CERT-KRUN-${(reg.bibNumber || "").replace(/^KRUN-?/i, "").replace(/\D/g, "") || reg.bibNumber}` : isCancerEvent ? `CERT-NCAD-${(reg.bibNumber || "").replace(/^NCAD-?/i, "").replace(/\D/g, "") || reg.bibNumber}` : `CERT-IAF26-${(reg.bibNumber || "").replace(/\D/g, "") || reg.bibNumber}`)}`}
                                 className="rounded-full bg-gradient-to-r from-[#f09433] via-[#dc2743] to-[#bc1888] hover:opacity-90 px-3.5 h-10 text-[0.7rem] sm:text-xs font-black uppercase tracking-wider text-white shadow-md shadow-pink-500/20 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                                 title="Share Instagram & WhatsApp 9:16 Story"
                               >
