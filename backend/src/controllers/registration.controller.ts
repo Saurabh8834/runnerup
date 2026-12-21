@@ -1052,7 +1052,7 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
     request.hostname === "127.0.0.1" ||
     process.env.NODE_ENV !== "production";
   const isAdminPreview = request.query.admin === "true" || isLocalhost;
-  const cacheKey = `lb:v12:${eventKey}:${distanceQuery || "all"}:${isAdminPreview ? "admin" : "public"}`;
+  const cacheKey = `lb:v13:${eventKey}:${distanceQuery || "all"}:${isAdminPreview ? "admin" : "public"}`;
   const forceRefresh = request.query.refresh === "true" || request.headers["cache-control"]?.includes("no-cache") || request.headers["pragma"] === "no-cache";
 
   type CachedLeaderboard = {
@@ -1173,10 +1173,10 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
 
   // Fetch confirmed paid runners for this event and distance
   // For Cancer Challenge, include confirmed paid submitted/approved with time.
-  // For Kinetic Run, strictly include only APPROVED verified finishers (never expose unapproved/unsubmitted or paid count 513).
+  // For Kinetic Run, strictly include only APPROVED verified finishers (paid runners + confirmed collaborators with no payment record).
   const eventProofFilter: Prisma.RegistrationWhereInput = isKineticEvent
     ? {
-        payment: { status: "PAID" },
+        OR: [{ payment: { status: "PAID" } }, { payment: null }],
         proofStatus: "APPROVED",
         finishTimeSeconds: { not: null, gt: 0 },
       }
@@ -1229,7 +1229,7 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
         },
       },
     },
-    take: 350,
+    take: 1000,
   });
 
   // Fetch all registered paid participants for the Event Roster tab (strictly excluding unpaid or unsubmitted users for Cancer event)
@@ -1260,7 +1260,7 @@ export async function getLeaderboard(request: AuthenticatedRequest, response: Re
         },
       },
     },
-    take: 400,
+    take: 1000,
   });
 
   // Check if current authenticated user has registration(s) in this event
