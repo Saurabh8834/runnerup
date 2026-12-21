@@ -31,7 +31,7 @@ import { reconcilePaymentsWithRazorpay } from "../services/payment-reconciliatio
 import { confirmAffiliateAttributionForRegistration } from "../services/partner.service.js";
 import { syncUserAndPaymentData } from "../services/data-sync.service.js";
 import { ensureDefaultEvents } from "../services/event.service.js";
-import { getDownloadStats } from "../services/download-tracker.service.js";
+import { getDownloadStatsLive } from "../services/download-tracker.service.js";
 import { ApiError } from "../utils/api-error.js";
 import { routeParam } from "../utils/params.js";
 import { validateBody } from "../utils/validate.js";
@@ -2293,26 +2293,30 @@ export async function adminListProofs(request: AuthenticatedRequest, response: R
       (scopedEvent.slug.includes("cancer") || scopedEvent.title.toLowerCase().includes("cancer")),
   );
 
-  const downloadStats = getDownloadStats();
+  const downloadStats = await getDownloadStatsLive();
 
-  let cancerCertDownloads = 0;
-  let cancerBibDownloads = 0;
-  if (isCancerScoped) {
-    const cancerRegs = await prisma.registration.findMany({
+  let scopedCertDownloads = 0;
+  let scopedBibDownloads = 0;
+  if (scopedEvent) {
+    const scopedRegs = await prisma.registration.findMany({
       where: baseEventWhere,
       select: {
         bibNumber: true,
         certificate: { select: { certificateNumber: true } },
       },
     });
-    for (const reg of cancerRegs) {
+    for (const reg of scopedRegs) {
       const bibNum = reg.bibNumber?.trim();
+      const bibDigits = bibNum?.replace(/\D/g, "");
       const certNum = reg.certificate?.certificateNumber?.trim();
-      if (bibNum && (downloadStats.bibMap[bibNum] || downloadStats.bibMap[bibNum.replace(/\D/g, "")])) {
-        cancerBibDownloads++;
+      if (bibNum && (downloadStats.bibMap[bibNum] || (bibDigits && downloadStats.bibMap[bibDigits]))) {
+        scopedBibDownloads++;
       }
-      if (certNum && (downloadStats.certificateMap[certNum] || downloadStats.certificateMap[certNum.replace(/\D/g, "")])) {
-        cancerCertDownloads++;
+      if (
+        (certNum && (downloadStats.certificateMap[certNum] || downloadStats.certificateMap[certNum.replace(/\D/g, "")])) ||
+        (bibNum && (downloadStats.certificateMap[bibNum] || (bibDigits && downloadStats.certificateMap[bibDigits])))
+      ) {
+        scopedCertDownloads++;
       }
     }
   }
@@ -2330,10 +2334,10 @@ export async function adminListProofs(request: AuthenticatedRequest, response: R
       notSubmittedCount,
       allCount,
       certificatesCount: isCancerScoped ? allCount : approvedCount,
-      downloadsCount: isCancerScoped
+      downloadsCount: scopedEvent
         ? {
-            certificates: cancerCertDownloads,
-            bibs: cancerBibDownloads,
+            certificates: scopedCertDownloads,
+            bibs: scopedBibDownloads,
             certificateDownloads: downloadStats.certificateMap,
             bibDownloads: downloadStats.bibMap,
             isReleased: true,

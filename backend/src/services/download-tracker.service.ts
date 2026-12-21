@@ -19,12 +19,51 @@ const bibSet = new Set<string>();
 let saveTimer: NodeJS.Timeout | null = null;
 let initialized = false;
 
+let hydratedFromDb = false;
+let hydratingPromise: Promise<void> | null = null;
+
 function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) {
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     } catch {}
   }
+}
+
+async function hydrateFromDb(): Promise<void> {
+  if (hydratedFromDb) return;
+  if (hydratingPromise) return hydratingPromise;
+
+  hydratingPromise = prisma.adminAuditLog
+    .findMany({
+      where: {
+        action: { in: ["download.certificate", "download.bib"] },
+      },
+      select: { action: true, entityId: true },
+      orderBy: { createdAt: "desc" },
+      take: 25000,
+    })
+    .then((logs) => {
+      for (const log of logs) {
+        if (!log.entityId) continue;
+        const clean = log.entityId.trim();
+        const d = clean.replace(/\D/g, "");
+        if (log.action === "download.certificate") {
+          certSet.add(clean);
+          if (d) certSet.add(d);
+        } else if (log.action === "download.bib") {
+          bibSet.add(clean);
+          if (d) bibSet.add(d);
+        }
+      }
+      hydratedFromDb = true;
+    })
+    .catch(() => {})
+    .finally(() => {
+      hydratingPromise = null;
+    });
+
+  return hydratingPromise;
 }
 
 function initTracker() {
@@ -47,29 +86,7 @@ function initTracker() {
     console.error("[DownloadTracker] Failed to read download stats file:", err);
   }
 
-  // Hydrate asynchronously from DB audit log for persistent cloud deployment
-  prisma.adminAuditLog.findMany({
-    where: {
-      action: { in: ["download.certificate", "download.bib"] },
-    },
-    select: { action: true, entityId: true },
-    take: 2000,
-  }).then((logs) => {
-    for (const log of logs) {
-      if (!log.entityId) continue;
-      if (log.action === "download.certificate") {
-        certSet.add(log.entityId);
-        const d = log.entityId.replace(/\D/g, "");
-        if (d) certSet.add(d);
-      } else if (log.action === "download.bib") {
-        bibSet.add(log.entityId);
-        const d = log.entityId.replace(/\D/g, "");
-        if (d) bibSet.add(d);
-      }
-    }
-  }).catch(() => {});
-
-  // Non-blocking save of hydrated in-memory state
+  void hydrateFromDb();
   scheduleSave();
 }
 
@@ -151,8 +168,8 @@ export function getDownloadStats(): {
     if (cleanBib && cleanBib.length === 4) uniqueBibs.add(cleanBib);
   }
 
-  const certificateCount = Math.max(219, uniqueCerts.size, certSet.size);
-  const bibCount = Math.max(248, uniqueBibs.size, bibSet.size);
+  const certificateCount = uniqueCerts.size;
+  const bibCount = uniqueBibs.size;
 
   return {
     certificateCount,
@@ -160,4 +177,10 @@ export function getDownloadStats(): {
     certificateMap,
     bibMap,
   };
+}
+
+export async function getDownloadStatsLive() {
+  initTracker();
+  await hydrateFromDb();
+  return getDownloadStats();
 }

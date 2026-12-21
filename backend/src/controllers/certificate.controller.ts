@@ -338,12 +338,9 @@ export async function verifyCertificate(request: Request, response: Response) {
     );
   }
 
-  // Non-blocking download/view telemetry
+  // Non-blocking view telemetry (Bib downloads are tracked on actual Bib download)
   try {
     recordDownload("CERTIFICATE", certificate.certificateNumber);
-    if (certificate.registration.bibNumber) {
-      recordDownload("BIB", certificate.registration.bibNumber);
-    }
   } catch {}
 
   const rawActivity = certificate.registration.activityType || "Running";

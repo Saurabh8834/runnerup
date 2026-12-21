@@ -209,11 +209,12 @@ export default function DigitalBibPage() {
         if (cancelled || !canvasRef.current) return;
 
         const targetCanvas = canvasRef.current;
-        targetCanvas.width = 1024;
-        targetCanvas.height = isCancer ? 686 : isKinetic ? 686 : 682;
+        targetCanvas.width = generatedCanvas.width;
+        targetCanvas.height = generatedCanvas.height;
         const ctx = targetCanvas.getContext("2d");
         if (ctx) {
-          ctx.drawImage(generatedCanvas, 0, 0);
+          ctx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+          ctx.drawImage(generatedCanvas, 0, 0, targetCanvas.width, targetCanvas.height);
           setCanvasReady(true);
         }
       } catch (err) {

@@ -89,11 +89,12 @@ export default function KineticRunPreviewPage() {
         });
         if (!active || !bibCanvasRef.current) return;
         const target = bibCanvasRef.current;
-        target.width = 1024;
-        target.height = 686;
+        target.width = canvas.width;
+        target.height = canvas.height;
         const ctx = target.getContext("2d");
         if (ctx) {
-          ctx.drawImage(canvas, 0, 0);
+          ctx.clearRect(0, 0, target.width, target.height);
+          ctx.drawImage(canvas, 0, 0, target.width, target.height);
           setBibCanvasReady(true);
         }
       } catch (err) {
@@ -121,11 +122,12 @@ export default function KineticRunPreviewPage() {
         });
         if (!active || !certCanvasRef.current) return;
         const target = certCanvasRef.current;
-        target.width = 1024;
-        target.height = 683;
+        target.width = canvas.width;
+        target.height = canvas.height;
         const ctx = target.getContext("2d");
         if (ctx) {
-          ctx.drawImage(canvas, 0, 0);
+          ctx.clearRect(0, 0, target.width, target.height);
+          ctx.drawImage(canvas, 0, 0, target.width, target.height);
           setCertCanvasReady(true);
         }
       } catch (err) {
