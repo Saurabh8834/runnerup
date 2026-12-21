@@ -969,13 +969,6 @@ export function LeaderboardClient({
                       }`}
                     >
                       <span>{mode.label}</span>
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 text-[0.62rem] font-mono font-bold ${
-                          isActive ? "bg-black/20 text-slate-950" : "bg-white/10 text-slate-300"
-                        }`}
-                      >
-                        {mode.count}
-                      </span>
                     </button>
                   );
                 })}
