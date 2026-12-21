@@ -75,13 +75,24 @@ export async function ensureCanvasFonts(): Promise<void> {
     fontLoadPromise = (async () => {
       try {
         const alexBrush = new FontFace("AlexBrush", "url(/fonts/AlexBrush-Regular.ttf)");
-        const arialBlack = new FontFace("OfficialArialBlack", "url(/fonts/ArialBlack.ttf)");
-        const timesBold = new FontFace("OfficialTimesBold", "url(/fonts/TimesBold.ttf)");
+        const arialBlack = new FontFace("OfficialArialBlack", "url(/fonts/ArialBlack.ttf)", {
+          weight: "900",
+          style: "normal",
+        });
+        const timesBold = new FontFace("OfficialTimesBold", "url(/fonts/TimesBold.ttf)", {
+          weight: "700",
+          style: "normal",
+        });
+        const timesBoldItalic = new FontFace("OfficialTimesBoldItalic", "url(/fonts/TimesBold.ttf)", {
+          weight: "700",
+          style: "normal",
+        });
 
         const results = await Promise.allSettled([
           alexBrush.load(),
           arialBlack.load(),
           timesBold.load(),
+          timesBoldItalic.load(),
         ]);
 
         results.forEach((res) => {
@@ -135,10 +146,10 @@ export async function renderBibCanvas(data: BibRenderData): Promise<HTMLCanvasEl
     // 1. Participant Name inside white center placard (x=768, y=514)
     const nameClean = formatCertificateRunnerName(data.runnerName || "PARTICIPANT").toUpperCase();
     let nameSize = 46;
-    ctx.font = `bold ${nameSize}px "Georgia", "Times New Roman", Times, serif`;
+    ctx.font = `700 ${nameSize}px "OfficialTimesBold", "Georgia", "Times New Roman", serif`;
     while (ctx.measureText(nameClean).width > 1160 && nameSize > 22) {
       nameSize -= 1;
-      ctx.font = `bold ${nameSize}px "Georgia", "Times New Roman", Times, serif`;
+      ctx.font = `700 ${nameSize}px "OfficialTimesBold", "Georgia", "Times New Roman", serif`;
     }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -298,14 +309,14 @@ export async function renderCertCanvas(data: CertRenderData): Promise<HTMLCanvas
     // Draw pristine Kinetic Run master base (including embedded Leaderboard QR at bottom-right)
     ctx.drawImage(baseImg, 0, 0, 1024, 683);
 
-    // 1. Participant Name: centered at (570, 360) in bold italic serif matching template aesthetic
+    // 1. Participant Name: centered at (570, 360) using self-hosted OfficialTimesBold for 100% consistent rendering on every device
     const nameDisplay = formatCertificateRunnerName(data.runnerName);
     let nameSize = 46;
-    ctx.font = `italic bold ${nameSize}px "Georgia", "Times New Roman", Times, serif`;
+    ctx.font = `italic 700 ${nameSize}px "OfficialTimesBold", "Georgia", "Times New Roman", serif`;
     let measuredWidth = ctx.measureText(nameDisplay).width;
     while (measuredWidth > 540 && nameSize > 24) {
       nameSize -= 1;
-      ctx.font = `italic bold ${nameSize}px "Georgia", "Times New Roman", Times, serif`;
+      ctx.font = `italic 700 ${nameSize}px "OfficialTimesBold", "Georgia", "Times New Roman", serif`;
       measuredWidth = ctx.measureText(nameDisplay).width;
     }
 
@@ -314,8 +325,8 @@ export async function renderCertCanvas(data: CertRenderData): Promise<HTMLCanvas
     ctx.fillStyle = "#181410";
     ctx.fillText(nameDisplay, 570, 360);
 
-    // 2. Three Detail Badges (Distance, Issue Date, Official Time) at y=540
-    ctx.font = `bold 17px "Segoe UI", "Arial", sans-serif`;
+    // 2. Three Detail Badges (Distance, Issue Date, Official Time) at y=540 using self-hosted OfficialTimesBold
+    ctx.font = `700 18px "OfficialTimesBold", "Georgia", "Times New Roman", serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#16120e";
@@ -360,11 +371,11 @@ export async function renderCertCanvas(data: CertRenderData): Promise<HTMLCanvas
     // Responsive auto-scaling prevents any clipping or overlap for multi-word or long names
     const nameDisplay = formatCertificateRunnerName(data.runnerName);
     let nameSize = 44;
-    ctx.font = `bold ${nameSize}px "Georgia", "Times New Roman", Times, serif`;
+    ctx.font = `700 ${nameSize}px "OfficialTimesBold", "Georgia", "Times New Roman", serif`;
     let measuredWidth = ctx.measureText(nameDisplay).width;
     while (measuredWidth > 520 && nameSize > 22) {
       nameSize -= 1;
-      ctx.font = `bold ${nameSize}px "Georgia", "Times New Roman", Times, serif`;
+      ctx.font = `700 ${nameSize}px "OfficialTimesBold", "Georgia", "Times New Roman", serif`;
       measuredWidth = ctx.measureText(nameDisplay).width;
     }
 
