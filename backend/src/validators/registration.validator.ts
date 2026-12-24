@@ -28,6 +28,14 @@ const pincodeSchema = z
   .trim()
   .regex(/^[1-9][0-9]{5}$/, "Enter a valid 6-digit pincode");
 
+// Attribution/tracking metadata should never block a paying customer from registering.
+const safeMetaString = (maxLength: number) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => (value.length > maxLength ? value.slice(0, maxLength) : value))
+    .optional();
+
 export const createRegistrationSchema = z
   .object({
     userId: z.string().min(1).optional(),
@@ -45,7 +53,8 @@ export const createRegistrationSchema = z
     eventSlug: z.string().min(1).optional(),
     distance: z.string().min(1, "Distance is required"),
     activityType: z.enum(["running", "cycling", "walking"]).optional(),
-    tshirtSize: z.string().trim().optional(),
+    hoodieSize: z.string().trim().max(10).optional(),
+    tshirtSize: z.string().trim().max(10).optional(),
     shippingName: z.string().trim().min(2, "Shipping name is required").optional(),
     shippingPhone: phoneSchema.optional(),
     shippingLine1: z.string().trim().min(5, "Address must be at least 5 characters").optional(),
@@ -60,17 +69,17 @@ export const createRegistrationSchema = z
     pincode: pincodeSchema.optional(),
     referralCode: z.string().min(4).max(12).optional(),
     couponCode: z.string().trim().max(30).optional(),
-    affiliateCode: z.string().trim().max(60).optional(),
-    affiliateSource: z.string().trim().max(120).optional(),
-    sourceUrl: z.string().trim().max(300).optional(),
-    utmSource: z.string().trim().max(120).optional(),
-    utmMedium: z.string().trim().max(120).optional(),
-    utmCampaign: z.string().trim().max(160).optional(),
-    trafficChannel: z.string().trim().max(40).optional(),
-    fbclid: z.string().trim().max(200).optional(),
-    gclid: z.string().trim().max(200).optional(),
-    landingUrl: z.string().trim().max(500).optional(),
-    referrerUrl: z.string().trim().max(500).optional(),
+    affiliateCode: safeMetaString(60),
+    affiliateSource: safeMetaString(200),
+    sourceUrl: safeMetaString(1000),
+    utmSource: safeMetaString(200),
+    utmMedium: safeMetaString(200),
+    utmCampaign: safeMetaString(300),
+    trafficChannel: safeMetaString(60),
+    fbclid: safeMetaString(1000),
+    gclid: safeMetaString(1000),
+    landingUrl: safeMetaString(1000),
+    referrerUrl: safeMetaString(1000),
   })
   .transform((data) => {
     const shippingName = data.shippingName ?? data.name ?? "";
@@ -83,6 +92,7 @@ export const createRegistrationSchema = z
 
     return {
       ...data,
+      hoodieSize: data.hoodieSize || data.tshirtSize || undefined,
       name: data.name ?? shippingName,
       phone: data.phone ?? shippingPhone,
       shippingName,

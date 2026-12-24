@@ -96,6 +96,12 @@ function readExternalReferrer(): string | undefined {
   }
 }
 
+function clampMeta(value: string | null | undefined, maxLength: number): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  return trimmed.length > maxLength ? trimmed.slice(0, maxLength) : trimmed;
+}
+
 export function getStoredTrafficSource(): StoredTrafficSource | null {
   if (typeof window === "undefined") return null;
   try {
@@ -104,7 +110,16 @@ export function getStoredTrafficSource(): StoredTrafficSource | null {
       const parsed = JSON.parse(raw) as StoredTrafficSource;
       const ageMs = Date.now() - Date.parse(parsed.capturedAt || "");
       if (parsed.trafficChannel && (!Number.isFinite(ageMs) || ageMs <= MAX_AGE_MS)) {
-        return parsed;
+        return {
+          ...parsed,
+          utmSource: clampMeta(parsed.utmSource, 200),
+          utmMedium: clampMeta(parsed.utmMedium, 200),
+          utmCampaign: clampMeta(parsed.utmCampaign, 300),
+          fbclid: clampMeta(parsed.fbclid, 1000),
+          gclid: clampMeta(parsed.gclid, 1000),
+          landingUrl: clampMeta(parsed.landingUrl, 1000) || window.location.href.slice(0, 1000),
+          referrerUrl: clampMeta(parsed.referrerUrl, 1000),
+        };
       }
       window.localStorage.removeItem(TRAFFIC_STORAGE_KEY);
     }
@@ -113,13 +128,13 @@ export function getStoredTrafficSource(): StoredTrafficSource | null {
   }
 
   const params = new URLSearchParams(window.location.search);
-  const utmSource = params.get("utm_source")?.trim() || undefined;
-  const utmMedium = params.get("utm_medium")?.trim() || undefined;
-  const utmCampaign = params.get("utm_campaign")?.trim() || undefined;
-  const fbclid = params.get("fbclid")?.trim() || undefined;
-  const gclid = params.get("gclid")?.trim() || undefined;
+  const utmSource = clampMeta(params.get("utm_source"), 200);
+  const utmMedium = clampMeta(params.get("utm_medium"), 200);
+  const utmCampaign = clampMeta(params.get("utm_campaign"), 300);
+  const fbclid = clampMeta(params.get("fbclid"), 1000);
+  const gclid = clampMeta(params.get("gclid"), 1000);
   const hasPartner = Boolean(params.get("ref") || params.get("partner") || params.get("collab") || params.get("aff"));
-  const referrerUrl = readExternalReferrer();
+  const referrerUrl = clampMeta(readExternalReferrer(), 1000);
   const userAgent = readUserAgent();
 
   return {
@@ -129,7 +144,7 @@ export function getStoredTrafficSource(): StoredTrafficSource | null {
     fbclid,
     gclid,
     trafficChannel: classifyChannel({ hasPartner, utmSource, utmMedium, fbclid, gclid, referrerUrl, userAgent }),
-    landingUrl: window.location.href.slice(0, 500),
+    landingUrl: window.location.href.slice(0, 1000),
     referrerUrl,
     capturedAt: new Date().toISOString(),
   };
@@ -140,12 +155,12 @@ export function captureTrafficSourceFromUrl(hasActivePartner = false): StoredTra
   const existing = getStoredTrafficSource();
   const params = new URLSearchParams(window.location.search);
 
-  const utmSource = params.get("utm_source")?.trim() || existing?.utmSource;
-  const utmMedium = params.get("utm_medium")?.trim() || existing?.utmMedium;
-  const utmCampaign = params.get("utm_campaign")?.trim() || existing?.utmCampaign;
-  const fbclid = params.get("fbclid")?.trim() || existing?.fbclid;
-  const gclid = params.get("gclid")?.trim() || existing?.gclid;
-  const referrerUrl = existing?.referrerUrl || readExternalReferrer();
+  const utmSource = clampMeta(params.get("utm_source"), 200) || clampMeta(existing?.utmSource, 200);
+  const utmMedium = clampMeta(params.get("utm_medium"), 200) || clampMeta(existing?.utmMedium, 200);
+  const utmCampaign = clampMeta(params.get("utm_campaign"), 300) || clampMeta(existing?.utmCampaign, 300);
+  const fbclid = clampMeta(params.get("fbclid"), 1000) || clampMeta(existing?.fbclid, 1000);
+  const gclid = clampMeta(params.get("gclid"), 1000) || clampMeta(existing?.gclid, 1000);
+  const referrerUrl = clampMeta(existing?.referrerUrl, 1000) || clampMeta(readExternalReferrer(), 1000);
   const hasPartner =
     hasActivePartner ||
     Boolean(params.get("ref") || params.get("partner") || params.get("collab") || params.get("aff"));
@@ -173,7 +188,7 @@ export function captureTrafficSourceFromUrl(hasActivePartner = false): StoredTra
     fbclid,
     gclid,
     trafficChannel: resolvedChannel,
-    landingUrl: existing?.landingUrl || window.location.href.slice(0, 500),
+    landingUrl: clampMeta(existing?.landingUrl, 1000) || window.location.href.slice(0, 1000),
     referrerUrl,
     capturedAt: existing?.capturedAt || new Date().toISOString(),
   };
